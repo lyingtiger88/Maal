@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="AdvancedShoppingApp.MainPage"
+             Title="فروشگاه من"
+             FlowDirection="RightToLeft">
+    <ScrollView>
+        <VerticalStackLayout Padding="18" Spacing="14">
+            <Label Text="مدیریت فروشگاه" FontSize="28" FontAttributes="Bold" />
+            <Label Text="نسخه اولیه · ثبت کالا، فروش و گزارش سود" TextColor="Gray" />
+            <SearchBar x:Name="SearchBox" Placeholder="جستجوی نام، کد کالا، بارکد یا QR" TextChanged="OnSearchChanged" />
+            <Border Stroke="#D8DFEA" StrokeShape="RoundRectangle 12" Padding="14">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="ثبت کالای جدید" FontSize="20" FontAttributes="Bold" />
+                    <Entry x:Name="NameEntry" Placeholder="نام کالا *" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Entry x:Name="SkuEntry" Grid.Column="0" Placeholder="کد داخلی" />
+                        <Entry x:Name="BarcodeEntry" Grid.Column="1" Placeholder="بارکد" Keyboard="Numeric" />
+                    </Grid>
+                    <Entry x:Name="QrEntry" Placeholder="مقدار QR Code (اختیاری)" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Entry x:Name="StockEntry" Grid.Column="0" Placeholder="تعداد ورودی" Keyboard="Numeric" />
+                        <Entry x:Name="CostEntry" Grid.Column="1" Placeholder="قیمت پایه" Keyboard="Numeric" />
+                    </Grid>
+                    <Entry x:Name="PriceEntry" Placeholder="قیمت فروش" Keyboard="Numeric" />
+                    <Button Text="ذخیره کالا" Clicked="OnSaveProductClicked" />
+                </VerticalStackLayout>
+            </Border>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Text="نمایش ماتریسی" Clicked="OnGridViewClicked" />
+                <Button Text="نمایش لیستی" Grid.Column="1" Clicked="OnListViewClicked" />
+            </Grid>
+            <Label x:Name="CountLabel" Text="کالاها" FontSize="20" FontAttributes="Bold" />
+            <CollectionView x:Name="ProductsView" SelectionMode="None">
+                <CollectionView.ItemsLayout>
+                    <GridItemsLayout x:Name="ProductLayout" Orientation="Vertical" Span="2" />
+                </CollectionView.ItemsLayout>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <Border Stroke="#D8DFEA" StrokeShape="RoundRectangle 12" Margin="4" Padding="10">
+                            <VerticalStackLayout Spacing="5">
+                                <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="16" LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding Sku, StringFormat='کد: {0}'}" FontSize="12" TextColor="Gray" />
+                                <Label Text="{Binding SellingPrice, StringFormat='قیمت فروش: {0:N0}'}" />
+                                <Label Text="{Binding StockQuantity, StringFormat='موجودی: {0}'}" />
+                                <Button Text="فروش" Clicked="OnSellClicked" CommandParameter="{Binding .}" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+            <Border Stroke="#D8DFEA" StrokeShape="RoundRectangle 12" Padding="14">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="گزارش سود" FontSize="20" FontAttributes="Bold" />
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+                        <Button Text="امروز" Clicked="OnTodayReportClicked" />
+                        <Button Text="این ماه" Grid.Column="1" Clicked="OnMonthReportClicked" />
+                        <Button Text="امسال" Grid.Column="2" Clicked="OnYearReportClicked" />
+                    </Grid>
+                    <Label x:Name="ReportLabel" Text="برای مشاهده گزارش، یک بازه را انتخاب کنید." />
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
