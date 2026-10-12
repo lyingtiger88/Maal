@@ -19,6 +19,7 @@ public partial class MainPage : ContentPage
     {
         base.OnAppearing();
         await RefreshProductsAsync();
+        await RefreshDashboardAsync();
     }
 
     private async Task RefreshProductsAsync()
@@ -27,7 +28,7 @@ public partial class MainPage : ContentPage
         {
             var products = await _database.GetProductsAsync(SearchBox.Text);
             ProductsView.ItemsSource = products;
-            CountLabel.Text = $"کالاها ({products.Count})";
+            CountLabel.Text = $"{ToPersianDigits(products.Count.ToString(CultureInfo.InvariantCulture))} کالا";
         }
         catch (Exception ex)
         {
@@ -35,13 +36,37 @@ public partial class MainPage : ContentPage
         }
     }
 
+    private async Task RefreshDashboardAsync()
+    {
+        try
+        {
+            var today = DateTime.Today;
+            var summary = await _database.GetSummaryAsync(today, today.AddDays(1));
+            TodaySalesLabel.Text = $"{summary.Sales:N0} تومان";
+            TodayProfitLabel.Text = $"{summary.GrossProfit:N0} تومان";
+            TodayInvoicesLabel.Text = ToPersianDigits(summary.InvoiceCount.ToString(CultureInfo.InvariantCulture));
+            RecentSalesView.ItemsSource = await _database.GetRecentSalesAsync(10);
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("خطا در بروزرسانی داشبورد", ex.Message, "باشه");
+        }
+    }
+
     private async void OnSearchChanged(object sender, TextChangedEventArgs e) => await RefreshProductsAsync();
+
+    private async void OnFocusNewProductClicked(object sender, EventArgs e)
+    {
+        await this.ScrollToAsync(ProductForm, ScrollToPosition.Start, true);
+        NameEntry.Focus();
+    }
 
     private async void OnSaveProductClicked(object sender, EventArgs e)
     {
         if (string.IsNullOrWhiteSpace(NameEntry.Text))
         {
             await DisplayAlert("اطلاعات ناقص", "نام کالا را وارد کنید.", "باشه");
+            NameEntry.Focus();
             return;
         }
 
@@ -80,7 +105,13 @@ public partial class MainPage : ContentPage
             };
 
             await _database.SaveProductAsync(product);
-            NameEntry.Text = SkuEntry.Text = BarcodeEntry.Text = QrEntry.Text = StockEntry.Text = CostEntry.Text = PriceEntry.Text = string.Empty;
+            NameEntry.Text = string.Empty;
+            SkuEntry.Text = string.Empty;
+            BarcodeEntry.Text = string.Empty;
+            QrEntry.Text = string.Empty;
+            StockEntry.Text = string.Empty;
+            CostEntry.Text = string.Empty;
+            PriceEntry.Text = string.Empty;
             await RefreshProductsAsync();
             await DisplayAlert("ثبت شد", "کالا با موفقیت ذخیره شد.", "باشه");
         }
@@ -108,6 +139,12 @@ public partial class MainPage : ContentPage
             return;
         }
 
+        if (quantity > product.StockQuantity)
+        {
+            await DisplayAlert("موجودی ناکافی", $"حداکثر تعداد قابل فروش: {product.StockQuantity}", "باشه");
+            return;
+        }
+
         var priceText = await DisplayPromptAsync("قیمت نهایی", $"قیمت فروش هر واحد (پیش‌فرض {product.SellingPrice:N0})", "ثبت فروش", "لغو", initialValue: product.SellingPrice.ToString(CultureInfo.InvariantCulture), keyboard: Keyboard.Numeric);
         if (string.IsNullOrWhiteSpace(priceText)) return;
         if (!TryDecimal(priceText, out var price) || price < 0)
@@ -120,7 +157,8 @@ public partial class MainPage : ContentPage
         {
             var sale = await _database.CompleteSaleAsync(product, quantity, price);
             await RefreshProductsAsync();
-            await DisplayAlert("فاکتور ثبت شد", $"شماره: {sale.InvoiceNumber}\nمبلغ: {sale.TotalAmount:N0}\nسود ناخالص: {sale.TotalAmount - sale.TotalCost:N0}", "باشه");
+            await RefreshDashboardAsync();
+            await DisplayAlert("فاکتور ثبت شد", $"شماره: {sale.InvoiceNumber}\nمبلغ: {sale.TotalAmount:N0} تومان\nسود ناخالص: {sale.TotalAmount - sale.TotalCost:N0} تومان", "باشه");
         }
         catch (Exception ex)
         {
@@ -155,7 +193,7 @@ public partial class MainPage : ContentPage
         try
         {
             var summary = await _database.GetSummaryAsync(from, to);
-            ReportLabel.Text = $"{title}\nفروش: {summary.Sales:N0}\nبهای تمام‌شده: {summary.Cost:N0}\nسود ناخالص: {summary.GrossProfit:N0}\nتعداد فاکتور: {summary.InvoiceCount}";
+            ReportLabel.Text = $"{title}\nفروش: {summary.Sales:N0} تومان\nبهای تمام‌شده: {summary.Cost:N0} تومان\nسود ناخالص: {summary.GrossProfit:N0} تومان\nتعداد فاکتور: {ToPersianDigits(summary.InvoiceCount.ToString(CultureInfo.InvariantCulture))}";
         }
         catch (Exception ex)
         {
@@ -182,11 +220,20 @@ public partial class MainPage : ContentPage
         return builder.ToString();
     }
 
-    private static bool TryInt(string? value, out int result) =>
-        int.TryParse(NormalizeDigits(value), NumberStyles.Integer, CultureInfo.InvariantCulture, out result) ||
-        int.TryParse(NormalizeDigits(value), NumberStyles.Integer, CultureInfo.CurrentCulture, out result);
+    private static string ToPersianDigits(string value) =>
+        value.Replace('0', '۰').Replace('1', '۱').Replace('2', '۲').Replace('3', '۳')
+             .Replace('4', '۴').Replace('5', '۵').Replace('6', '۶').Replace('7', '۷')
+             .Replace('8', '۸').Replace('9', '۹');
 
-    private static bool TryDecimal(string? value, out decimal result) =>
-        decimal.TryParse(NormalizeDigits(value), NumberStyles.Number, CultureInfo.InvariantCulture, out result) ||
-        decimal.TryParse(NormalizeDigits(value), NumberStyles.Number, CultureInfo.CurrentCulture, out result);
+    private static bool TryInt(string? value, out int result)
+    {
+        var normalized = NormalizeDigits(value);
+        return int.TryParse(normalized, NumberStyles.Integer, CultureInfo.InvariantCulture, out result);
+    }
+
+    private static bool TryDecimal(string? value, out decimal result)
+    {
+        var normalized = NormalizeDigits(value);
+        return decimal.TryParse(normalized, NumberStyles.Number, CultureInfo.InvariantCulture, out result);
+    }
 }
