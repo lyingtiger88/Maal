@@ -108,6 +108,15 @@ public sealed class StoreDatabase
         return sale;
     }
 
+    public async Task<List<Sale>> GetRecentSalesAsync(int count = 10)
+    {
+        await InitializeAsync();
+        return await _db.Table<Sale>()
+            .OrderByDescending(s => s.SoldAtUtc)
+            .Take(Math.Clamp(count, 1, 100))
+            .ToListAsync();
+    }
+
     public async Task<(decimal Sales, decimal Cost, decimal GrossProfit, int InvoiceCount)> GetSummaryAsync(DateTime fromLocal, DateTime toLocal)
     {
         await InitializeAsync();
