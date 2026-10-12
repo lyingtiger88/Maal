@@ -1,5 +1,6 @@
 using AdvancedShoppingApp.Services;
 using Microsoft.Extensions.Logging;
+using ZXing.Net.Maui.Controls;
 
 namespace AdvancedShoppingApp;
 
@@ -8,7 +9,7 @@ public static class MauiProgram
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
-        builder.UseMauiApp<App>();
+        builder.UseMauiApp<App>().UseBarcodeReader();
 #if DEBUG
         builder.Logging.AddDebug();
 #endif
