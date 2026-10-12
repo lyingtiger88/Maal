@@ -5,6 +5,10 @@ on:
     branches: [ main, feature/store-mvp ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build-windows:
@@ -21,7 +25,7 @@ jobs:
       - name: Restore
         run: dotnet restore AdvancedShoppingApp.csproj
       - name: Build Windows
-        run: dotnet build AdvancedShoppingApp.csproj -f net9.0-windows10.0.19041.0 --no-restore
+        run: dotnet build AdvancedShoppingApp.csproj -f net9.0-windows10.0.19041.0 -c Release --no-restore
 
   build-android:
     runs-on: windows-latest
@@ -36,5 +40,12 @@ jobs:
         run: dotnet workload install maui
       - name: Restore
         run: dotnet restore AdvancedShoppingApp.csproj
-      - name: Build Android
-        run: dotnet build AdvancedShoppingApp.csproj -f net9.0-android --no-restore
+      - name: Publish Android APK
+        run: dotnet publish AdvancedShoppingApp.csproj -f net9.0-android -c Release --no-restore -p:AndroidPackageFormat=apk
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AdvancedShoppingApp-Android-APK
+          path: bin/Release/net9.0-android/publish/*.apk
+          if-no-files-found: error
+          retention-days: 14
