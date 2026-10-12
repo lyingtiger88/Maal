@@ -5,7 +5,7 @@
              Title="فروشگاه من"
              FlowDirection="RightToLeft"
              BackgroundColor="#F4F7FB">
-    <ScrollView>
+    <ScrollView x:Name="MainScroll">
         <VerticalStackLayout Padding="16" Spacing="16">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <VerticalStackLayout Spacing="3" VerticalOptions="Center">
@@ -143,7 +143,7 @@
                                 <Grid ColumnDefinitions="*,Auto" Padding="4,8" ColumnSpacing="8">
                                     <VerticalStackLayout Spacing="3">
                                         <Label Text="{Binding InvoiceNumber}" FontSize="12" FontAttributes="Bold" TextColor="#172B4D" />
-                                        <Label Text="{Binding SoldAtUtc, StringFormat='{0:yyyy/MM/dd HH:mm}'}" FontSize="11" TextColor="#65758B" />
+                                        <Label Text="{Binding SoldAtLocal, StringFormat='{0:yyyy/MM/dd HH:mm}'}" FontSize="11" TextColor="#65758B" />
                                     </VerticalStackLayout>
                                     <Label Grid.Column="1" Text="{Binding TotalAmount, StringFormat='{0:N0} تومان'}" FontSize="13" FontAttributes="Bold" TextColor="#087F70" VerticalTextAlignment="Center" />
                                 </Grid>
