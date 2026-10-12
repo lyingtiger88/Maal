@@ -7,7 +7,7 @@
     <SingleProject>true</SingleProject>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <ApplicationTitle>Advanced Shopping App</ApplicationTitle>
+    <ApplicationTitle>فروشگاه من</ApplicationTitle>
     <ApplicationId>com.bdfar.advancedshoppingapp</ApplicationId>
     <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
