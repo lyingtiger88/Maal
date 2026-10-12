@@ -5,9 +5,48 @@
     <Application.Resources>
         <ResourceDictionary>
             <Color x:Key="Primary">#2457C5</Color>
+            <Color x:Key="TextOnLight">#172B4D</Color>
+            <Color x:Key="HintOnLight">#65758B</Color>
+            <Color x:Key="InputSurface">#FFFFFF</Color>
+
+            <!-- Explicit colors avoid white-on-white inputs on Android dark-mode devices. -->
+            <Style TargetType="Entry">
+                <Setter Property="TextColor" Value="#172B4D" />
+                <Setter Property="PlaceholderColor" Value="#65758B" />
+                <Setter Property="BackgroundColor" Value="#FFFFFF" />
+            </Style>
+            <Style TargetType="Editor">
+                <Setter Property="TextColor" Value="#172B4D" />
+                <Setter Property="PlaceholderColor" Value="#65758B" />
+                <Setter Property="BackgroundColor" Value="#FFFFFF" />
+            </Style>
+            <Style TargetType="SearchBar">
+                <Setter Property="TextColor" Value="#172B4D" />
+                <Setter Property="PlaceholderColor" Value="#65758B" />
+                <Setter Property="BackgroundColor" Value="#FFFFFF" />
+            </Style>
+            <Style TargetType="Picker">
+                <Setter Property="TextColor" Value="#172B4D" />
+                <Setter Property="TitleColor" Value="#65758B" />
+                <Setter Property="BackgroundColor" Value="#FFFFFF" />
+            </Style>
+            <Style TargetType="DatePicker">
+                <Setter Property="TextColor" Value="#172B4D" />
+                <Setter Property="BackgroundColor" Value="#FFFFFF" />
+            </Style>
+            <Style TargetType="TimePicker">
+                <Setter Property="TextColor" Value="#172B4D" />
+                <Setter Property="BackgroundColor" Value="#FFFFFF" />
+            </Style>
             <Style TargetType="Button">
                 <Setter Property="CornerRadius" Value="10" />
                 <Setter Property="Padding" Value="14,10" />
+                <Setter Property="TextColor" Value="#FFFFFF" />
+                <Setter Property="BackgroundColor" Value="#2457C5" />
+            </Style>
+            <Style TargetType="NavigationPage">
+                <Setter Property="BarBackgroundColor" Value="#FFFFFF" />
+                <Setter Property="BarTextColor" Value="#172B4D" />
             </Style>
         </ResourceDictionary>
     </Application.Resources>
