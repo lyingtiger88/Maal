@@ -16,7 +16,10 @@
 - ثبت فروش تک‌قلمی با بررسی موجودی و شماره فاکتور
 - ذخیره قیمت فروش و بهای تمام‌شده در زمان فروش
 - گزارش اولیه فروش و سود ناخالص روزانه، ماهانه و سالانه
+- جلوگیری اولیه از ثبت کد داخلی، بارکد و QR تکراری
+- پذیرش ارقام فارسی و عربی در فیلدهای تعداد و قیمت
 - ذخیره محلی اطلاعات با SQLite
+- گردش‌کار GitHub Actions برای بررسی بیلد ویندوز و اندروید با .NET 9
 
 ### قابلیت‌های برنامه‌ریزی‌شده
 - فاکتور چندقلمی، تاریخچه فاکتورها و چاپ/PDF
@@ -68,7 +71,7 @@ dotnet build -f net9.0-android
 دستورها به نصب بودن SDK، workloadها و ابزارهای پلتفرم وابسته‌اند. هنوز اجرای موفق این دستورها در محیط واقعی تأیید نشده است.
 
 ## نقشه راه
-برای جزئیات مرحله‌های توسعه، فایل [نقشه راه](docs/ROADMAP.md) را ببینید.
+برای جزئیات مرحله‌های توسعه، فایل [نقشه راه](docs/ROADMAP.md) را ببینید. چک‌لیست آزمون دستی در [راهنمای آزمون](docs/TESTING.md) قرار دارد.
 
 ## مشارکت و گزارش مشکل
 برای گزارش خطا یا پیشنهاد قابلیت، یک Issue در همین مخزن ثبت کنید. پیش از استفاده عملی، صحت محاسبات، پشتیبان‌گیری و رفتار همگام‌سازی باید با آزمون‌های واقعی بررسی شود.
@@ -91,6 +94,9 @@ The repository is at the initial MVP stage. Basic UI, data models, and local per
 - Single-item checkout with stock validation and invoice number
 - Sale-time capture of unit cost and selling price
 - Basic daily, monthly, and yearly sales/gross-profit summaries
+- Basic duplicate validation for SKU, barcode, and QR values
+- Persian and Arabic digit normalization for numeric fields
+- GitHub Actions workflow to validate Windows and Android builds on .NET 9
 - Local SQLite persistence
 
 ### Planned
@@ -121,4 +127,4 @@ dotnet build -f net9.0-android
 
 Build commands depend on the installed SDK, workloads, and platform tools. A successful build has not yet been verified.
 
-See [ROADMAP.md](docs/ROADMAP.md) for the development plan.
+See [ROADMAP.md](docs/ROADMAP.md) for the development plan and [TESTING.md](docs/TESTING.md) for the manual acceptance checklist.
