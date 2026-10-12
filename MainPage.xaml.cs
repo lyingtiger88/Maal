@@ -53,6 +53,54 @@ public partial class MainPage : ContentPage
         }
     }
 
+    private async Task<string?> ScanCodeAsync()
+    {
+#if ANDROID
+        try
+        {
+            var permission = await Permissions.RequestAsync<Permissions.Camera>();
+            if (permission != PermissionStatus.Granted)
+            {
+                await DisplayAlert("دسترسی دوربین", "برای اسکن کد، دسترسی دوربین را در تنظیمات گوشی فعال کنید.", "باشه");
+                return null;
+            }
+            var scanner = new BarcodeScannerPage();
+            await Navigation.PushModalAsync(scanner);
+            return await scanner.Result;
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("خطا در اسکن", ex.Message, "باشه");
+            return null;
+        }
+#else
+        await DisplayAlert("اسکن دوربین", "اسکن با دوربین فعلاً فقط در نسخه اندروید فعال است. روی ویندوز کد را دستی وارد کنید.", "باشه");
+        return null;
+#endif
+    }
+
+    private async void OnScanSearchClicked(object sender, EventArgs e)
+    {
+        var code = await ScanCodeAsync();
+        if (string.IsNullOrWhiteSpace(code)) return;
+        SearchBox.Text = code;
+        var product = await _database.FindProductAsync(code);
+        if (product == null)
+            await DisplayAlert("کالا پیدا نشد", "این کد هنوز به هیچ کالایی اختصاص داده نشده است.", "باشه");
+    }
+
+    private async void OnScanBarcodeClicked(object sender, EventArgs e)
+    {
+        var code = await ScanCodeAsync();
+        if (!string.IsNullOrWhiteSpace(code)) BarcodeEntry.Text = code;
+    }
+
+    private async void OnScanQrClicked(object sender, EventArgs e)
+    {
+        var code = await ScanCodeAsync();
+        if (!string.IsNullOrWhiteSpace(code)) QrEntry.Text = code;
+    }
+
     private async void OnSearchChanged(object sender, TextChangedEventArgs e) => await RefreshProductsAsync();
 
     private async void OnFocusNewProductClicked(object sender, EventArgs e)
