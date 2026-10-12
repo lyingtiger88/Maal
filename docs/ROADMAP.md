@@ -7,15 +7,19 @@
 - [x] تغییر نمایش کالاها بین حالت ماتریسی و لیستی
 - [x] فروش تک‌قلمی با کنترل موجودی و تولید شماره فاکتور
 - [x] گزارش اولیه فروش، بهای تمام‌شده و سود ناخالص روزانه، ماهانه و سالانه
-- [ ] ساخت و اجرای واقعی روی ویندوز و اندروید و رفع خطاهای احتمالی
-- [ ] افزودن آزمون برای موجودی، قیمت‌گذاری و گزارش‌ها
+- [ ] تأیید بیلد خودکار ویندوز و اندروید و رفع خطاهای احتمالی
+- [ ] اجرای چک‌لیست آزمون دستی روی هر دو پلتفرم ([راهنمای آزمون](TESTING.md))
+- [x] جلوگیری اولیه از ثبت کد داخلی، بارکد یا QR تکراری
+- [x] پشتیبانی از ارقام فارسی و عربی در فیلدهای تعداد و قیمت
+- [x] افزودن گردش‌کار GitHub Actions برای بیلد .NET 9
 
 ## مرحله ۲: گردش‌کار فروشگاه
 - [ ] فاکتور چندقلمی و تاریخچه/جزئیات فاکتورها
 - [ ] ثبت فاکتور خرید و گردش ورود و خروج کالا
 - [ ] مرجوعی، تخفیف، روش‌های پرداخت و هزینه‌های جاری
 - [ ] چاپ فاکتور و خروجی PDF
-- [ ] ویرایش کالا، محافظت از حذف ناخواسته و جلوگیری از کدهای تکراری
+- [ ] ویرایش کالا و محافظت از حذف ناخواسته
+- [x] جلوگیری اولیه از کدهای تکراری در رابط ثبت کالا
 - [ ] پشتیبان‌گیری، بازیابی و خروجی گرفتن از اطلاعات
 
 ## مرحله ۳: بارکد و QR
@@ -44,15 +48,19 @@
 - [x] Grid/list density switch
 - [x] One-item checkout with stock validation and invoice number
 - [x] Daily, monthly, yearly gross sales/cost/profit summary
-- [ ] Build and run on Windows and Android; fix platform-specific issues
-- [ ] Add tests for stock, pricing, and reporting
+- [ ] Confirm automated Windows and Android builds and fix platform-specific issues
+- [ ] Run the manual acceptance checklist on both platforms ([test guide](TESTING.md))
+- [x] Basic duplicate SKU/barcode/QR validation
+- [x] Persian and Arabic digit normalization for numeric inputs
+- [x] GitHub Actions workflow for .NET 9 builds
 
 ## Milestone 2: Store workflows
 - [ ] Multi-line invoices and invoice history/detail
 - [ ] Purchase receipts and stock movements
 - [ ] Returns, discounts, payment methods, and operating expenses
 - [ ] Printable invoice/PDF
-- [ ] Product editing, deletion safeguards, and duplicate-code validation
+- [ ] Product editing and deletion safeguards
+- [x] Basic duplicate-code validation in product entry
 - [ ] Backup/restore and export
 
 ## Milestone 3: Barcode and QR
