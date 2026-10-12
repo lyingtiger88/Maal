@@ -68,7 +68,7 @@ dotnet build -f net9.0-windows10.0.19041.0
 dotnet build -f net9.0-android
 ```
 
-دستورها به نصب بودن SDK، workloadها و ابزارهای پلتفرم وابسته‌اند. هنوز اجرای موفق این دستورها در محیط واقعی تأیید نشده است.
+دستورها به نصب بودن SDK، workloadها و ابزارهای پلتفرم وابسته‌اند. بیلد خودکار در GitHub Actions نیز تنظیم شده است؛ پس از موفقیت اجرای workflow، فایل APK را از بخش Actions → اجرای Build .NET MAUI → Artifacts با نام AdvancedShoppingApp-Android-APK دریافت کنید. تا پیش از تأیید سبز شدن بیلد، APK آماده‌ای در دسترس نیست.
 
 ## نقشه راه
 برای جزئیات مرحله‌های توسعه، فایل [نقشه راه](docs/ROADMAP.md) را ببینید. چک‌لیست آزمون دستی در [راهنمای آزمون](docs/TESTING.md) قرار دارد.
@@ -125,6 +125,6 @@ dotnet build -f net9.0-windows10.0.19041.0
 dotnet build -f net9.0-android
 ```
 
-Build commands depend on the installed SDK, workloads, and platform tools. A successful build has not yet been verified.
+Build commands depend on the installed SDK, workloads, and platform tools. GitHub Actions is configured to publish an APK artifact. After a successful workflow run, download AdvancedShoppingApp-Android-APK from Actions → the Build .NET MAUI run → Artifacts. No APK is available until the workflow succeeds.
 
 See [ROADMAP.md](docs/ROADMAP.md) for the development plan and [TESTING.md](docs/TESTING.md) for the manual acceptance checklist.
