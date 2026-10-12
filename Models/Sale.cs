@@ -11,7 +11,10 @@ public class Sale
     [Indexed]
     public string InvoiceNumber { get; set; } = string.Empty;
 
-    public DateTime SoldAtUtc { get; set; } = DateTime.UtcNow;\n\n    [Ignore]\n    public DateTime SoldAtLocal => SoldAtUtc.ToLocalTime();
+    public DateTime SoldAtUtc { get; set; } = DateTime.UtcNow;
+
+    [Ignore]
+    public DateTime SoldAtLocal => SoldAtUtc.ToLocalTime();
     public decimal TotalAmount { get; set; }
     public decimal TotalCost { get; set; }
     public decimal DiscountAmount { get; set; }
