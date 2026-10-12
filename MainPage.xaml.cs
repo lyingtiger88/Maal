@@ -1,13 +1,13 @@
 using AdvancedShoppingApp.Models;
 using AdvancedShoppingApp.Services;
 using System.Globalization;
+using System.Text;
 
 namespace AdvancedShoppingApp;
 
 public partial class MainPage : ContentPage
 {
     private readonly StoreDatabase _database;
-    private bool _listView;
 
     public MainPage(StoreDatabase database)
     {
@@ -44,6 +44,7 @@ public partial class MainPage : ContentPage
             await DisplayAlert("اطلاعات ناقص", "نام کالا را وارد کنید.", "باشه");
             return;
         }
+
         if (!TryInt(StockEntry.Text, out var stock) || stock < 0 ||
             !TryDecimal(CostEntry.Text, out var cost) || cost < 0 ||
             !TryDecimal(PriceEntry.Text, out var price) || price < 0)
@@ -52,19 +53,32 @@ public partial class MainPage : ContentPage
             return;
         }
 
-        var product = new Product
-        {
-            Name = NameEntry.Text.Trim(),
-            Sku = SkuEntry.Text?.Trim() ?? string.Empty,
-            Barcode = BarcodeEntry.Text?.Trim() ?? string.Empty,
-            QrCode = QrEntry.Text?.Trim() ?? string.Empty,
-            StockQuantity = stock,
-            UnitCost = cost,
-            SellingPrice = price
-        };
+        var sku = SkuEntry.Text?.Trim() ?? string.Empty;
+        var barcode = BarcodeEntry.Text?.Trim() ?? string.Empty;
+        var qrCode = QrEntry.Text?.Trim() ?? string.Empty;
 
         try
         {
+            var existingProducts = await _database.GetProductsAsync();
+            if ((!string.IsNullOrWhiteSpace(sku) && existingProducts.Any(p => string.Equals(p.Sku, sku, StringComparison.OrdinalIgnoreCase))) ||
+                (!string.IsNullOrWhiteSpace(barcode) && existingProducts.Any(p => string.Equals(p.Barcode, barcode, StringComparison.OrdinalIgnoreCase))) ||
+                (!string.IsNullOrWhiteSpace(qrCode) && existingProducts.Any(p => string.Equals(p.QrCode, qrCode, StringComparison.OrdinalIgnoreCase))))
+            {
+                await DisplayAlert("کد تکراری", "کد داخلی، بارکد یا مقدار QR واردشده قبلاً برای کالای دیگری ثبت شده است.", "باشه");
+                return;
+            }
+
+            var product = new Product
+            {
+                Name = NameEntry.Text.Trim(),
+                Sku = sku,
+                Barcode = barcode,
+                QrCode = qrCode,
+                StockQuantity = stock,
+                UnitCost = cost,
+                SellingPrice = price
+            };
+
             await _database.SaveProductAsync(product);
             NameEntry.Text = SkuEntry.Text = BarcodeEntry.Text = QrEntry.Text = StockEntry.Text = CostEntry.Text = PriceEntry.Text = string.Empty;
             await RefreshProductsAsync();
@@ -79,6 +93,13 @@ public partial class MainPage : ContentPage
     private async void OnSellClicked(object sender, EventArgs e)
     {
         if (sender is not Button { CommandParameter: Product product }) return;
+
+        if (product.StockQuantity <= 0)
+        {
+            await DisplayAlert("موجودی کافی نیست", "موجودی این کالا صفر است.", "باشه");
+            return;
+        }
+
         var quantityText = await DisplayPromptAsync("ثبت فروش", $"تعداد فروش «{product.Name}» (موجودی: {product.StockQuantity})", "ادامه", "لغو", keyboard: Keyboard.Numeric);
         if (string.IsNullOrWhiteSpace(quantityText)) return;
         if (!TryInt(quantityText, out var quantity) || quantity <= 0)
@@ -107,17 +128,9 @@ public partial class MainPage : ContentPage
         }
     }
 
-    private void OnGridViewClicked(object sender, EventArgs e)
-    {
-        _listView = false;
-        ProductLayout.Span = 2;
-    }
+    private void OnGridViewClicked(object sender, EventArgs e) => ProductLayout.Span = 2;
 
-    private void OnListViewClicked(object sender, EventArgs e)
-    {
-        _listView = true;
-        ProductLayout.Span = 1;
-    }
+    private void OnListViewClicked(object sender, EventArgs e) => ProductLayout.Span = 1;
 
     private async void OnTodayReportClicked(object sender, EventArgs e)
     {
@@ -139,15 +152,41 @@ public partial class MainPage : ContentPage
 
     private async Task ShowReportAsync(DateTime from, DateTime to, string title)
     {
-        var summary = await _database.GetSummaryAsync(from, to);
-        ReportLabel.Text = $"{title}\nفروش: {summary.Sales:N0}\nبهای تمام‌شده: {summary.Cost:N0}\nسود ناخالص: {summary.GrossProfit:N0}\nتعداد فاکتور: {summary.InvoiceCount}";
+        try
+        {
+            var summary = await _database.GetSummaryAsync(from, to);
+            ReportLabel.Text = $"{title}\nفروش: {summary.Sales:N0}\nبهای تمام‌شده: {summary.Cost:N0}\nسود ناخالص: {summary.GrossProfit:N0}\nتعداد فاکتور: {summary.InvoiceCount}";
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("خطا در گزارش", ex.Message, "باشه");
+        }
+    }
+
+    private static string NormalizeDigits(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+
+        var builder = new StringBuilder(value.Length);
+        foreach (var character in value.Trim())
+        {
+            builder.Append(character switch
+            {
+                >= '۰' and <= '۹' => (char)('0' + character - '۰'),
+                >= '٠' and <= '٩' => (char)('0' + character - '٠'),
+                '٬' => ',',
+                '٫' => '.',
+                _ => character
+            });
+        }
+        return builder.ToString();
     }
 
     private static bool TryInt(string? value, out int result) =>
-        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out result) ||
-        int.TryParse(value, NumberStyles.Integer, CultureInfo.CurrentCulture, out result);
+        int.TryParse(NormalizeDigits(value), NumberStyles.Integer, CultureInfo.InvariantCulture, out result) ||
+        int.TryParse(NormalizeDigits(value), NumberStyles.Integer, CultureInfo.CurrentCulture, out result);
 
     private static bool TryDecimal(string? value, out decimal result) =>
-        decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out result) ||
-        decimal.TryParse(value, NumberStyles.Number, CultureInfo.CurrentCulture, out result);
+        decimal.TryParse(NormalizeDigits(value), NumberStyles.Number, CultureInfo.InvariantCulture, out result) ||
+        decimal.TryParse(NormalizeDigits(value), NumberStyles.Number, CultureInfo.CurrentCulture, out result);
 }
