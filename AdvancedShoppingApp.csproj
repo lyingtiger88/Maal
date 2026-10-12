@@ -13,6 +13,7 @@
     <ApplicationVersion>1</ApplicationVersion>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="ZXing.Net.Maui.Controls" Version="0.5.2" />
     <PackageReference Include="sqlite-net-pcl" Version="1.9.172" />
   </ItemGroup>
 </Project>
