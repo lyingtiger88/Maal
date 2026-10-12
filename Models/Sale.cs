@@ -1,0 +1,42 @@
+using SQLite;
+
+namespace AdvancedShoppingApp.Models;
+
+[Table("Sales")]
+public class Sale
+{
+    [PrimaryKey, AutoIncrement]
+    public int Id { get; set; }
+
+    [Indexed]
+    public string InvoiceNumber { get; set; } = string.Empty;
+
+    public DateTime SoldAtUtc { get; set; } = DateTime.UtcNow;
+    public decimal TotalAmount { get; set; }
+    public decimal TotalCost { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public string PaymentMethod { get; set; } = "Cash";
+}
+
+[Table("SaleItems")]
+public class SaleItem
+{
+    [PrimaryKey, AutoIncrement]
+    public int Id { get; set; }
+
+    [Indexed]
+    public int SaleId { get; set; }
+
+    public int ProductId { get; set; }
+    public string ProductName { get; set; } = string.Empty;
+    public int Quantity { get; set; }
+    public decimal UnitCostAtSale { get; set; }
+    public decimal UnitPriceAtSale { get; set; }
+    public decimal LineDiscount { get; set; }
+
+    [Ignore]
+    public decimal LineTotal => (UnitPriceAtSale * Quantity) - LineDiscount;
+
+    [Ignore]
+    public decimal GrossProfit => LineTotal - (UnitCostAtSale * Quantity);
+}
