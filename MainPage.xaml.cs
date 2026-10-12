@@ -57,7 +57,7 @@ public partial class MainPage : ContentPage
 
     private async void OnFocusNewProductClicked(object sender, EventArgs e)
     {
-        await this.ScrollToAsync(ProductForm, ScrollToPosition.Start, true);
+        await MainScroll.ScrollToAsync(ProductForm, ScrollToPosition.Start, true);
         NameEntry.Focus();
     }
 
