@@ -2,14 +2,14 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="AdvancedShoppingApp.MainPage"
-             Title="فروشگاه من"
+             Title="فروش"
              FlowDirection="RightToLeft"
              BackgroundColor="#F4F7FB">
     <ScrollView x:Name="MainScroll">
         <VerticalStackLayout Padding="16" Spacing="16">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <VerticalStackLayout Spacing="3" VerticalOptions="Center">
-                    <Label Text="فروشگاه من" FontSize="27" FontAttributes="Bold" TextColor="#172B4D" />
+                    <Label Text="صفحه فروش" FontSize="27" FontAttributes="Bold" TextColor="#172B4D" />
                     <Label Text="مدیریت ساده و سریع فروش" FontSize="13" TextColor="#65758B" />
                 </VerticalStackLayout>
                 <Border Grid.Column="1" Background="#E0F2EF" StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="12" VerticalOptions="Center">
@@ -35,11 +35,14 @@
                 </VerticalStackLayout>
             </Border>
 
+            <Label Text="فروش کالا" FontSize="21" FontAttributes="Bold" TextColor="#172B4D" />
+            <Label Text="بارکد را اسکن کنید یا نام و کد کالا را به صورت دستی جستجو کنید." TextColor="#65758B" FontSize="13" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <SearchBar x:Name="SearchBox" Placeholder="جستجوی نام، کد، بارکد یا QR" TextChanged="OnSearchChanged" BackgroundColor="White" />
-                <Button Grid.Column="1" Text="اسکن QR / بارکد" Clicked="OnScanSearchClicked" BackgroundColor="#2457C5" TextColor="White" />
+                <Button Grid.Column="1" Text="اسکن بارکد" Clicked="OnScanSearchClicked" BackgroundColor="#2457C5" TextColor="White" />
             </Grid>
 
+            <Button Text="ورود دستی کد / جستجوی نام کالا" Clicked="OnManualSearchClicked" BackgroundColor="#E8EEFF" TextColor="#2457C5" />
             <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                 <Border BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 16" Padding="12">
                     <VerticalStackLayout Spacing="8">
@@ -48,7 +51,7 @@
                         </Border>
                         <Label Text="ثبت کالای جدید" FontSize="14" FontAttributes="Bold" TextColor="#172B4D" />
                         <Label Text="افزودن به انبار" FontSize="11" TextColor="#65758B" />
-                        <Button Text="ثبت کالا" Clicked="OnFocusNewProductClicked" BackgroundColor="#087F70" TextColor="White" FontSize="12" Padding="10,8" />
+                        <Button Text="ثبت کالا" Clicked="OnOpenInventoryClicked" BackgroundColor="#087F70" TextColor="White" FontSize="12" Padding="10,8" />
                     </VerticalStackLayout>
                 </Border>
                 <Border Grid.Column="1" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 16" Padding="12">
@@ -63,15 +66,7 @@
                 </Border>
             </Grid>
 
-            <Border x:Name="ProductForm" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 18" Padding="16">
-                <VerticalStackLayout Spacing="11">
-                    <Label Text="ثبت کالای جدید" FontSize="19" FontAttributes="Bold" TextColor="#172B4D" />
-                    <Entry x:Name="NameEntry" Placeholder="نام کالا *" />
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                        <Entry x:Name="SkuEntry" Grid.Column="0" Placeholder="کد داخلی" />
-                        <Entry x:Name="BarcodeEntry" Grid.Column="1" Placeholder="بارکد" />
-                    </Grid>
-                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                         <Entry x:Name="QrEntry" Placeholder="مقدار QR (اختیاری)" />
                         <Button Grid.Column="1" Text="اسکن بارکد" Clicked="OnScanBarcodeClicked" BackgroundColor="#2457C5" TextColor="White" FontSize="12" />
                         <Button Grid.Column="2" Text="اسکن QR" Clicked="OnScanQrClicked" BackgroundColor="#087F70" TextColor="White" FontSize="12" />
