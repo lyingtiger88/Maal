@@ -82,91 +82,29 @@ public partial class MainPage : ContentPage
     private async void OnScanSearchClicked(object sender, EventArgs e)
     {
         var code = await ScanCodeAsync();
-        if (string.IsNullOrWhiteSpace(code)) return;
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            var fallback = await DisplayActionSheet("بارکد خوانده نشد. روش جایگزین را انتخاب کنید.", "انصراف", null, "ورود دستی کد یا نام کالا", "تلاش مجدد اسکن");
+            if (fallback == "تلاش مجدد اسکن") { OnScanSearchClicked(sender, e); return; }
+            if (fallback == "ورود دستی کد یا نام کالا") SearchBox.Focus();
+            return;
+        }
         SearchBox.Text = code;
         var product = await _database.FindProductAsync(code);
         if (product == null)
-            await DisplayAlert("کالا پیدا نشد", "این کد هنوز به هیچ کالایی اختصاص داده نشده است.", "باشه");
-    }
-
-    private async void OnScanBarcodeClicked(object sender, EventArgs e)
-    {
-        var code = await ScanCodeAsync();
-        if (!string.IsNullOrWhiteSpace(code)) BarcodeEntry.Text = code;
-    }
-
-    private async void OnScanQrClicked(object sender, EventArgs e)
-    {
-        var code = await ScanCodeAsync(false);
-        if (!string.IsNullOrWhiteSpace(code)) QrEntry.Text = code;
+            await DisplayAlert("کالا پیدا نشد", "با جستجوی دستی نام یا کد کالا را بررسی کنید.", "باشه");
     }
 
     private async void OnSearchChanged(object sender, TextChangedEventArgs e) => await RefreshProductsAsync();
 
-    private async void OnFocusNewProductClicked(object sender, EventArgs e)
+    private async void OnOpenInventoryClicked(object sender, EventArgs e)
     {
-        await MainScroll.ScrollToAsync(ProductForm, ScrollToPosition.Start, true);
-        NameEntry.Focus();
+        await Navigation.PushAsync(new InventoryEntryPage(_database));
     }
 
-    private async void OnSaveProductClicked(object sender, EventArgs e)
+    private void OnManualSearchClicked(object sender, EventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(NameEntry.Text))
-        {
-            await DisplayAlert("اطلاعات ناقص", "نام کالا را وارد کنید.", "باشه");
-            NameEntry.Focus();
-            return;
-        }
-
-        if (!TryInt(StockEntry.Text, out var stock) || stock < 0 ||
-            !TryDecimal(CostEntry.Text, out var cost) || cost < 0 ||
-            !TryDecimal(PriceEntry.Text, out var price) || price < 0)
-        {
-            await DisplayAlert("اطلاعات نامعتبر", "تعداد، قیمت پایه و قیمت فروش باید عدد معتبر و غیرمنفی باشند.", "باشه");
-            return;
-        }
-
-        var sku = SkuEntry.Text?.Trim() ?? string.Empty;
-        var barcode = BarcodeEntry.Text?.Trim() ?? string.Empty;
-        var qrCode = QrEntry.Text?.Trim() ?? string.Empty;
-
-        try
-        {
-            var existingProducts = await _database.GetProductsAsync();
-            if ((!string.IsNullOrWhiteSpace(sku) && existingProducts.Any(p => string.Equals(p.Sku, sku, StringComparison.OrdinalIgnoreCase))) ||
-                (!string.IsNullOrWhiteSpace(barcode) && existingProducts.Any(p => string.Equals(p.Barcode, barcode, StringComparison.OrdinalIgnoreCase))) ||
-                (!string.IsNullOrWhiteSpace(qrCode) && existingProducts.Any(p => string.Equals(p.QrCode, qrCode, StringComparison.OrdinalIgnoreCase))))
-            {
-                await DisplayAlert("کد تکراری", "کد داخلی، بارکد یا مقدار QR واردشده قبلاً برای کالای دیگری ثبت شده است.", "باشه");
-                return;
-            }
-
-            var product = new Product
-            {
-                Name = NameEntry.Text.Trim(),
-                Sku = sku,
-                Barcode = barcode,
-                QrCode = qrCode,
-                StockQuantity = stock,
-                UnitCost = cost,
-                SellingPrice = price
-            };
-
-            await _database.SaveProductAsync(product);
-            NameEntry.Text = string.Empty;
-            SkuEntry.Text = string.Empty;
-            BarcodeEntry.Text = string.Empty;
-            QrEntry.Text = string.Empty;
-            StockEntry.Text = string.Empty;
-            CostEntry.Text = string.Empty;
-            PriceEntry.Text = string.Empty;
-            await RefreshProductsAsync();
-            await DisplayAlert("ثبت شد", "کالا با موفقیت ذخیره شد.", "باشه");
-        }
-        catch (Exception ex)
-        {
-            await DisplayAlert("خطا در ذخیره", ex.Message, "باشه");
-        }
+        SearchBox.Focus();
     }
 
     private async void OnSellClicked(object sender, EventArgs e)
