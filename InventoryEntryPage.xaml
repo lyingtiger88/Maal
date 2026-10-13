@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+ xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+ x:Class="AdvancedShoppingApp.InventoryEntryPage"
+ Title="ثبت ورود کالا" FlowDirection="RightToLeft" BackgroundColor="#F4F7FB">
+ <ScrollView>
+  <VerticalStackLayout Padding="16" Spacing="14">
+   <Label Text="ثبت ورود کالا" FontSize="26" FontAttributes="Bold" TextColor="#172B4D" />
+   <Label Text="کالای جدید را تعریف کنید یا موجودی یک کالا را افزایش دهید." TextColor="#65758B"/>
+            <Border x:Name="ProductForm" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 18" Padding="16">
+                <VerticalStackLayout Spacing="11">
+                    <Label Text="ثبت کالای جدید" FontSize="19" FontAttributes="Bold" TextColor="#172B4D" />
+                    <Entry x:Name="NameEntry" Placeholder="نام کالا *" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Entry x:Name="SkuEntry" Grid.Column="0" Placeholder="کد داخلی" />
+                        <Entry x:Name="BarcodeEntry" Grid.Column="1" Placeholder="بارکد" />
+                    </Grid>
+        
+  </VerticalStackLayout>
+ </ScrollView>
+</ContentPage>
