@@ -8,48 +8,110 @@ namespace AdvancedShoppingApp;
 public sealed class BarcodeScannerPage : ContentPage
 {
     private readonly TaskCompletionSource<string?> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly bool _numericOnly;
     private bool _finished;
-
+#if ANDROID
+    private readonly CameraBarcodeReaderView _camera;
+    private readonly Label _status;
+#endif
     public Task<string?> Result => _result.Task;
 
-    public BarcodeScannerPage()
+    public BarcodeScannerPage(bool numericOnly = true)
     {
-        Title = "اسکن QR و بارکد";
+        _numericOnly = numericOnly;
+        Title = numericOnly ? "اسکن بارکد عددی" : "اسکن QR";
         BackgroundColor = Color.FromArgb("#101820");
 #if ANDROID
-        var camera = new CameraBarcodeReaderView
+        _camera = new CameraBarcodeReaderView
         {
             HorizontalOptions = LayoutOptions.Fill,
             VerticalOptions = LayoutOptions.Fill,
+            CameraLocation = CameraLocation.Rear,
             Options = new BarcodeReaderOptions
             {
-                Formats = BarcodeFormats.All,
+                Formats = numericOnly ? BarcodeFormats.OneDimensional : BarcodeFormats.TwoDimensional,
                 AutoRotate = true,
-                Multiple = false
+                Multiple = true
             }
         };
-        camera.BarcodesDetected += (_, e) =>
+        _camera.BarcodesDetected += (_, e) =>
         {
-            var value = e.Results?.FirstOrDefault()?.Value;
-            if (string.IsNullOrWhiteSpace(value)) return;
-            MainThread.BeginInvokeOnMainThread(async () => await FinishAsync(value));
+            foreach (var item in e.Results)
+            {
+                var value = item.Value?.Trim();
+                if (string.IsNullOrEmpty(value)) continue;
+                if (_numericOnly && !value.All(c => c >= '0' && c <= '9')) continue;
+                MainThread.BeginInvokeOnMainThread(async () => await FinishAsync(value));
+                break;
+            }
         };
-        var close = new Button
+
+        var preview = new Grid { HeightRequest = 330, BackgroundColor = Colors.Black };
+        preview.Children.Add(_camera);
+
+        // The frame is a visual aiming guide. ZXing 0.5.2 decodes the camera feed;
+        // the frame does not crop input to a true region of interest.
+        var guide = new Border
         {
-            Text = "لغو اسکن",
+            WidthRequest = 294,
+            HeightRequest = numericOnly ? 130 : 230,
+            Stroke = Color.FromArgb("#18DDBB"),
+            StrokeThickness = 4,
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(12) },
+            BackgroundColor = Colors.Transparent,
+            HorizontalOptions = LayoutOptions.Center,
+            VerticalOptions = LayoutOptions.Center,
+            InputTransparent = true
+        };
+        preview.Children.Add(guide);
+
+        _status = new Label
+        {
+            Text = numericOnly ? "خطوط بارکد را داخل کادر سبز نگه دارید؛ فقط عدد پذیرفته می‌شود." : "کد QR را داخل کادر قرار دهید.",
             TextColor = Colors.White,
-            BackgroundColor = Color.FromArgb("#2457C5"),
-            Margin = new Thickness(16)
+            HorizontalTextAlignment = TextAlignment.Center,
+            FontSize = 13
         };
-        close.Clicked += async (_, _) => await FinishAsync(null);
-        Content = new Grid
+
+        var cameraButton = MakeButton("تعویض دوربین", "#2457C5");
+        cameraButton.Clicked += (_, _) =>
         {
-            RowDefinitions = { new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto) },
-            Children = { camera, close }
+            _camera.CameraLocation = _camera.CameraLocation == CameraLocation.Rear
+                ? CameraLocation.Front : CameraLocation.Rear;
+            _status.Text = _camera.CameraLocation == CameraLocation.Rear ? "دوربین پشت فعال شد." : "دوربین جلو فعال شد.";
         };
-        Grid.SetRow(close, 1);
+        var torchButton = MakeButton("چراغ", "#087F70");
+        torchButton.Clicked += (_, _) => _camera.IsTorchOn = !_camera.IsTorchOn;
+        var cancelButton = MakeButton("لغو", "#475569");
+        cancelButton.Clicked += async (_, _) => await FinishAsync(null);
+
+        var controls = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
+            ColumnSpacing = 8
+        };
+        controls.Children.Add(cameraButton);
+        controls.Children.Add(torchButton);
+        controls.Children.Add(cancelButton);
+        Grid.SetColumn(cameraButton, 0);
+        Grid.SetColumn(torchButton, 1);
+        Grid.SetColumn(cancelButton, 2);
+
+        Content = new VerticalStackLayout
+        {
+            Padding = new Thickness(12, 22),
+            Spacing = 14,
+            Children =
+            {
+                preview,
+                _status,
+                new Label { Text = "تنظیمات اسکن", TextColor = Colors.White, FontAttributes = FontAttributes.Bold },
+                controls,
+                new Label { Text = "برای نتیجه بهتر، دوربین را ثابت و بارکد را در نور کافی مقابل کادر نگه دارید.", TextColor = Color.FromArgb("#CBD5E1"), FontSize = 12 }
+            }
+        };
 #else
-        var close = new Button { Text = "بستن" };
+        var close = MakeButton("بستن", "#2457C5");
         close.Clicked += async (_, _) => await FinishAsync(null);
         Content = new VerticalStackLayout
         {
@@ -58,6 +120,15 @@ public sealed class BarcodeScannerPage : ContentPage
         };
 #endif
     }
+
+    private static Button MakeButton(string text, string background) => new()
+    {
+        Text = text,
+        BackgroundColor = Color.FromArgb(background),
+        TextColor = Colors.White,
+        FontSize = 12,
+        Padding = new Thickness(6, 12)
+    };
 
     protected override bool OnBackButtonPressed()
     {
@@ -69,8 +140,12 @@ public sealed class BarcodeScannerPage : ContentPage
     {
         if (_finished) return;
         _finished = true;
+#if ANDROID
+        _camera.IsDetecting = false;
+        _camera.IsTorchOn = false;
+#endif
         _result.TrySetResult(value);
         try { await Navigation.PopModalAsync(); }
-        catch { /* Modal may already have been dismissed. */ }
+        catch { }
     }
 }
