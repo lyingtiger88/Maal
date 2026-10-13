@@ -108,6 +108,58 @@ public sealed class StoreDatabase
         return sale;
     }
 
+    public async Task<Sale> CompleteCartAsync(IReadOnlyList<CartLine> lines)
+    {
+        await InitializeAsync();
+        if (lines.Count == 0) throw new InvalidOperationException("سبد خرید خالی است.");
+        if (lines.Any(x => x.Quantity <= 0 || x.UnitPrice < 0))
+            throw new InvalidOperationException("تعداد یا قیمت نامعتبر است.");
+        if (lines.GroupBy(x => x.ProductId).Any(g => g.Count() > 1))
+            throw new InvalidOperationException("کالای تکراری در سبد خرید.");
+        var sale = new Sale
+        {
+            InvoiceNumber = $"INV-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}",
+            SoldAtUtc = DateTime.UtcNow,
+            PaymentMethod = "Cash"
+        };
+        await _db.RunInTransactionAsync(conn =>
+        {
+            var items = new List<SaleItem>();
+            foreach (var line in lines)
+            {
+                var product = conn.Find<Product>(line.ProductId);
+                if (product is null || product.StockQuantity < line.Quantity)
+                    throw new InvalidOperationException($"موجودی کالا کافی نیست: {line.Name}");
+                items.Add(new SaleItem
+                {
+                    ProductId = product.Id,
+                    ProductName = product.Name,
+                    Quantity = line.Quantity,
+                    UnitCostAtSale = product.UnitCost,
+                    UnitPriceAtSale = line.UnitPrice
+                });
+                product.StockQuantity -= line.Quantity;
+                product.UpdatedAtUtc = DateTime.UtcNow;
+                conn.Update(product);
+            }
+            sale.TotalAmount = items.Sum(i => i.LineTotal);
+            sale.TotalCost = items.Sum(i => i.UnitCostAtSale * i.Quantity);
+            conn.Insert(sale);
+            foreach (var item in items)
+            {
+                item.SaleId = sale.Id;
+                conn.Insert(item);
+            }
+        });
+        return sale;
+    }
+
+    public async Task<List<SaleItem>> GetSaleItemsAsync(int saleId)
+    {
+        await InitializeAsync();
+        return await _db.Table<SaleItem>().Where(x => x.SaleId == saleId).ToListAsync();
+    }
+
     public async Task<List<Sale>> GetRecentSalesAsync(int count = 10)
     {
         await InitializeAsync();
