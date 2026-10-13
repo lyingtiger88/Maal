@@ -8,6 +8,7 @@ namespace AdvancedShoppingApp;
 public partial class MainPage : ContentPage
 {
     private readonly StoreDatabase _database;
+    private readonly List<CartLine> _cart = new();
 
     public MainPage(StoreDatabase database)
     {
@@ -45,7 +46,7 @@ public partial class MainPage : ContentPage
             TodaySalesLabel.Text = $"{summary.Sales:N0} تومان";
             TodayProfitLabel.Text = $"{summary.GrossProfit:N0} تومان";
             TodayInvoicesLabel.Text = ToPersianDigits(summary.InvoiceCount.ToString(CultureInfo.InvariantCulture));
-            RecentSalesView.ItemsSource = await _database.GetRecentSalesAsync(10);
+            RecentSalesView.ItemsSource = await _database.GetRecentSalesAsync(50);
         }
         catch (Exception ex)
         {
@@ -93,6 +94,8 @@ public partial class MainPage : ContentPage
         var product = await _database.FindProductAsync(code);
         if (product == null)
             await DisplayAlert("کالا پیدا نشد", "با جستجوی دستی نام یا کد کالا را بررسی کنید.", "باشه");
+        else
+            await AddToCartAsync(product);
     }
 
     private async void OnSearchChanged(object sender, TextChangedEventArgs e) => await RefreshProductsAsync();
@@ -109,47 +112,75 @@ public partial class MainPage : ContentPage
 
     private async void OnSellClicked(object sender, EventArgs e)
     {
-        if (sender is not Button { CommandParameter: Product product }) return;
+        if (sender is Button { CommandParameter: Product product })
+            await AddToCartAsync(product);
+    }
 
-        if (product.StockQuantity <= 0)
+    private async Task AddToCartAsync(Product product)
+    {
+        var existing = _cart.FirstOrDefault(x => x.ProductId == product.Id);
+        var inCart = existing?.Quantity ?? 0;
+        var remaining = product.StockQuantity - inCart;
+        if (remaining <= 0)
         {
-            await DisplayAlert("موجودی کافی نیست", "موجودی این کالا صفر است.", "باشه");
+            await DisplayAlert("موجودی ناکافی", "تمام موجودی این کالا در سبد است یا موجودی انبار صفر است.", "باشه");
             return;
         }
-
-        var quantityText = await DisplayPromptAsync("ثبت فروش", $"تعداد فروش «{product.Name}» (موجودی: {product.StockQuantity})", "ادامه", "لغو", keyboard: Keyboard.Numeric);
-        if (string.IsNullOrWhiteSpace(quantityText)) return;
-        if (!TryInt(quantityText, out var quantity) || quantity <= 0)
+        var text = await DisplayPromptAsync("افزودن به سبد", $"کالا: {product.Name}\\nقیمت: {product.SellingPrice:N0} تومان\\nموجودی قابل افزودن: {remaining}", "افزودن", "لغو", "1", keyboard: Keyboard.Numeric);
+        if (text is null) return;
+        if (!TryInt(text, out var quantity) || quantity <= 0 || quantity > remaining)
         {
-            await DisplayAlert("خطا", "تعداد باید عدد صحیح مثبت باشد.", "باشه");
+            await DisplayAlert("تعداد نامعتبر", $"تعداد باید بین ۱ و {remaining} باشد.", "باشه");
             return;
         }
+        if (existing is null)
+            _cart.Add(new CartLine { ProductId = product.Id, Name = product.Name, Quantity = quantity, UnitPrice = product.SellingPrice });
+        else existing.Quantity += quantity;
+        UpdateCart();
+    }
 
-        if (quantity > product.StockQuantity)
+    private void UpdateCart()
+    {
+        CartView.ItemsSource = null;
+        CartView.ItemsSource = _cart.ToList();
+        CartTotalLabel.Text = $"{ToPersianDigits(_cart.Sum(x => x.Quantity).ToString())} قلم • {_cart.Sum(x => x.Total):N0} تومان";
+    }
+
+    private void OnRemoveCartClicked(object sender, EventArgs e)
+    {
+        if (sender is Button { CommandParameter: CartLine line })
         {
-            await DisplayAlert("موجودی ناکافی", $"حداکثر تعداد قابل فروش: {product.StockQuantity}", "باشه");
+            _cart.Remove(line);
+            UpdateCart();
+        }
+    }
+
+    private async void OnCheckoutClicked(object sender, EventArgs e)
+    {
+        if (_cart.Count == 0)
+        {
+            await DisplayAlert("سبد خالی", "ابتدا کالا به سبد اضافه کنید.", "باشه");
             return;
         }
-
-        var priceText = await DisplayPromptAsync("قیمت نهایی", $"قیمت فروش هر واحد (پیش‌فرض {product.SellingPrice:N0})", "ثبت فروش", "لغو", initialValue: product.SellingPrice.ToString(CultureInfo.InvariantCulture), keyboard: Keyboard.Numeric);
-        if (string.IsNullOrWhiteSpace(priceText)) return;
-        if (!TryDecimal(priceText, out var price) || price < 0)
-        {
-            await DisplayAlert("خطا", "قیمت واردشده معتبر نیست.", "باشه");
-            return;
-        }
-
+        var total = _cart.Sum(x => x.Total);
+        var confirm = await DisplayAlert("اتمام خرید", $"ثبت {_cart.Sum(x => x.Quantity)} قلم کالا به مبلغ {total:N0} تومان؟", "ثبت فاکتور", "انصراف");
+        if (!confirm) return;
         try
         {
-            var sale = await _database.CompleteSaleAsync(product, quantity, price);
+            var sale = await _database.CompleteCartAsync(_cart.ToList());
+            _cart.Clear();
+            UpdateCart();
             await RefreshProductsAsync();
             await RefreshDashboardAsync();
-            await DisplayAlert("فاکتور ثبت شد", $"شماره: {sale.InvoiceNumber}\nمبلغ: {sale.TotalAmount:N0} تومان\nسود ناخالص: {sale.TotalAmount - sale.TotalCost:N0} تومان", "باشه");
+            await Navigation.PushAsync(new InvoicePage(_database, sale));
         }
-        catch (Exception ex)
-        {
-            await DisplayAlert("فروش ثبت نشد", ex.Message, "باشه");
-        }
+        catch (Exception ex) { await DisplayAlert("فاکتور ثبت نشد", ex.Message, "باشه"); }
+    }
+
+    private async void OnOpenInvoiceClicked(object sender, EventArgs e)
+    {
+        if (sender is Button { CommandParameter: Sale sale })
+            await Navigation.PushAsync(new InvoicePage(_database, sale));
     }
 
     private void OnGridViewClicked(object sender, EventArgs e) => ProductLayout.Span = 2;
