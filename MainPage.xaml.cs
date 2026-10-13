@@ -53,7 +53,7 @@ public partial class MainPage : ContentPage
         }
     }
 
-    private async Task<string?> ScanCodeAsync()
+    private async Task<string?> ScanCodeAsync(bool numericOnly = true)
     {
 #if ANDROID
         try
@@ -64,7 +64,7 @@ public partial class MainPage : ContentPage
                 await DisplayAlert("دسترسی دوربین", "برای اسکن کد، دسترسی دوربین را در تنظیمات گوشی فعال کنید.", "باشه");
                 return null;
             }
-            var scanner = new BarcodeScannerPage();
+            var scanner = new BarcodeScannerPage(numericOnly);
             await Navigation.PushModalAsync(scanner);
             return await scanner.Result;
         }
@@ -97,7 +97,7 @@ public partial class MainPage : ContentPage
 
     private async void OnScanQrClicked(object sender, EventArgs e)
     {
-        var code = await ScanCodeAsync();
+        var code = await ScanCodeAsync(false);
         if (!string.IsNullOrWhiteSpace(code)) QrEntry.Text = code;
     }
 
