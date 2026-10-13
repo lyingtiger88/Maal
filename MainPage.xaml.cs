@@ -126,7 +126,7 @@ public partial class MainPage : ContentPage
             await DisplayAlert("موجودی ناکافی", "تمام موجودی این کالا در سبد است یا موجودی انبار صفر است.", "باشه");
             return;
         }
-        var text = await DisplayPromptAsync("افزودن به سبد", $"کالا: {product.Name}\\nقیمت: {product.SellingPrice:N0} تومان\\nموجودی قابل افزودن: {remaining}", "افزودن", "لغو", "1", keyboard: Keyboard.Numeric);
+        var text = await DisplayPromptAsync("افزودن به سبد", $"کالا: {product.Name}\\nقیمت: {product.SellingPrice:N0} تومان\\nموجودی قابل افزودن: {remaining}", "افزودن", "لغو", initialValue: "1", keyboard: Keyboard.Numeric);
         if (text is null) return;
         if (!TryInt(text, out var quantity) || quantity <= 0 || quantity > remaining)
         {
