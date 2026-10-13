@@ -67,20 +67,6 @@
             </Grid>
 
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-                        <Entry x:Name="QrEntry" Placeholder="مقدار QR (اختیاری)" />
-                        <Button Grid.Column="1" Text="اسکن بارکد" Clicked="OnScanBarcodeClicked" BackgroundColor="#2457C5" TextColor="White" FontSize="12" />
-                        <Button Grid.Column="2" Text="اسکن QR" Clicked="OnScanQrClicked" BackgroundColor="#087F70" TextColor="White" FontSize="12" />
-                    </Grid>
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                        <Entry x:Name="StockEntry" Grid.Column="0" Placeholder="تعداد موجودی" Keyboard="Numeric" />
-                        <Entry x:Name="CostEntry" Grid.Column="1" Placeholder="قیمت پایه (تومان)" Keyboard="Numeric" />
-                    </Grid>
-                    <Entry x:Name="PriceEntry" Placeholder="قیمت فروش (تومان)" Keyboard="Numeric" />
-                    <Button Text="ذخیره کالا" Clicked="OnSaveProductClicked" BackgroundColor="#087F70" TextColor="White" />
-                </VerticalStackLayout>
-            </Border>
-
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                 <VerticalStackLayout Spacing="2">
                     <Label Text="کالاهای انبار" FontSize="21" FontAttributes="Bold" TextColor="#172B4D" />
                     <Label x:Name="CountLabel" Text="۰ کالا" FontSize="12" TextColor="#65758B" />
