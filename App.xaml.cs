@@ -1,10 +1,28 @@
+using AdvancedShoppingApp.Services;
+
 namespace AdvancedShoppingApp;
 
 public partial class App : Application
 {
-    public App(MainPage mainPage)
+    public App(MainPage sales, StoreDatabase db)
     {
         InitializeComponent();
-        MainPage = new NavigationPage(mainPage);
+        MainPage = new NavigationPage(new ContentPage { BackgroundColor = Colors.White });
+        _ = StartAsync();
+        async Task StartAsync()
+        {
+            try
+            {
+                var complete = await db.GetSettingAsync("startup.completed");
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    MainPage = new NavigationPage(complete == "true" ? sales : new WelcomePage(db, sales));
+                });
+            }
+            catch
+            {
+                MainThread.BeginInvokeOnMainThread(() => MainPage = new NavigationPage(new WelcomePage(db, sales)));
+            }
+        }
     }
 }
