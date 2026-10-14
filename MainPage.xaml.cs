@@ -105,6 +105,11 @@ public partial class MainPage : ContentPage
         await Navigation.PushAsync(new InventoryEntryPage(_database));
     }
 
+    private async void OnSettingsClicked(object sender, EventArgs e)
+    {
+        await Navigation.PushAsync(new SettingsPage(_database, this));
+    }
+
     private async void OnBackupPageClicked(object sender, EventArgs e)
     {
         await Navigation.PushAsync(new BackupPage(_database));
