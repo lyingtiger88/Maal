@@ -1,5 +1,6 @@
 using AdvancedShoppingApp.Models;
 using SQLite;
+using System.Security.Cryptography;
 
 namespace AdvancedShoppingApp.Services;
 
@@ -27,6 +28,8 @@ public sealed class StoreDatabase
             await _db.CreateTableAsync<Product>();
             await _db.CreateTableAsync<Sale>();
             await _db.CreateTableAsync<SaleItem>();
+            await _db.CreateTableAsync<AppSetting>();
+            await _db.CreateTableAsync<LocalAccount>();
             _initialized = true;
         }
         finally { _initLock.Release(); }
@@ -113,6 +116,55 @@ public sealed class StoreDatabase
             finally { if (File.Exists(staged)) File.Delete(staged); }
         }
         finally { _backupLock.Release(); }
+    }
+
+    public async Task<string?> GetSettingAsync(string key)
+    {
+        await InitializeAsync();
+        return (await _db.Table<AppSetting>().Where(s => s.Key == key).FirstOrDefaultAsync())?.Value;
+    }
+
+    public async Task SetSettingAsync(string key, string value)
+    {
+        await InitializeAsync();
+        await _db.InsertOrReplaceAsync(new AppSetting { Key = key, Value = value });
+    }
+
+    public async Task<bool> HasAccountAsync()
+    {
+        await InitializeAsync();
+        return await _db.Table<LocalAccount>().CountAsync() > 0;
+    }
+
+    public async Task CreateLocalAccountAsync(string username, string displayName, string password)
+    {
+        await InitializeAsync();
+        username = username.Trim().ToLowerInvariant();
+        if (username.Length < 3 || password.Length < 8)
+            throw new ArgumentException("نام کاربری حداقل ۳ و رمز عبور حداقل ۸ کاراکتر باشد.");
+        if (await _db.Table<LocalAccount>().Where(a => a.Username == username).CountAsync() > 0)
+            throw new InvalidOperationException("این نام کاربری قبلاً ثبت شده است.");
+        var salt = RandomNumberGenerator.GetBytes(16);
+        var hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, 210000, HashAlgorithmName.SHA256, 32);
+        await _db.InsertAsync(new LocalAccount
+        {
+            Username = username, DisplayName = displayName.Trim(),
+            PasswordSalt = Convert.ToBase64String(salt),
+            PasswordHash = Convert.ToBase64String(hash)
+        });
+        await SetSettingAsync("startup.mode", "account");
+    }
+
+    public async Task<bool> VerifyAccountAsync(string username, string password)
+    {
+        await InitializeAsync();
+        var name = username.Trim().ToLowerInvariant();
+        var account = await _db.Table<LocalAccount>().Where(a => a.Username == name).FirstOrDefaultAsync();
+        if (account is null) return false;
+        var salt = Convert.FromBase64String(account.PasswordSalt);
+        var expected = Convert.FromBase64String(account.PasswordHash);
+        var actual = Rfc2898DeriveBytes.Pbkdf2(password, salt, 210000, HashAlgorithmName.SHA256, expected.Length);
+        return CryptographicOperations.FixedTimeEquals(expected, actual);
     }
 
     public async Task<List<Product>> GetProductsAsync(string? search = null)
