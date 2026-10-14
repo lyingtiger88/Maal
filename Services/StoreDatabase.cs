@@ -5,14 +5,16 @@ namespace AdvancedShoppingApp.Services;
 
 public sealed class StoreDatabase
 {
-    private readonly SQLiteAsyncConnection _db;
+    private SQLiteAsyncConnection _db;
+    private readonly string _dbPath;
+    private readonly SemaphoreSlim _backupLock = new(1, 1);
     private readonly SemaphoreSlim _initLock = new(1, 1);
     private bool _initialized;
 
     public StoreDatabase()
     {
-        var path = Path.Combine(FileSystem.AppDataDirectory, "advancedshoppingapp.db3");
-        _db = new SQLiteAsyncConnection(path);
+        _dbPath = Path.Combine(FileSystem.AppDataDirectory, "advancedshoppingapp.db3");
+        _db = new SQLiteAsyncConnection(_dbPath);
     }
 
     public async Task InitializeAsync()
@@ -28,6 +30,89 @@ public sealed class StoreDatabase
             _initialized = true;
         }
         finally { _initLock.Release(); }
+    }
+
+    private static void ValidateBackup(string file)
+    {
+        using var conn = new SQLiteConnection(file, SQLiteOpenFlags.ReadOnly);
+        var integrity = conn.ExecuteScalar<string>("PRAGMA integrity_check");
+        if (!string.Equals(integrity, "ok", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("فایل دیتابیس آسیب دیده است: " + integrity);
+        var tables = conn.Query<TableNameRow>("SELECT name FROM sqlite_master WHERE type='table'");
+        foreach (var name in new[] { "Products", "Sales", "SaleItems" })
+            if (!tables.Any(x => string.Equals(x.name, name, StringComparison.Ordinal)))
+                throw new InvalidDataException("جدول مورد نیاز پیدا نشد: " + name);
+        // These queries also verify the tables can be read.
+        conn.ExecuteScalar<int>("SELECT COUNT(*) FROM Products");
+        conn.ExecuteScalar<int>("SELECT COUNT(*) FROM Sales");
+        conn.ExecuteScalar<int>("SELECT COUNT(*) FROM SaleItems");
+    }
+
+    private sealed class TableNameRow { public string name { get; set; } = ""; }
+
+    public async Task<string> CreateBackupAsync()
+    {
+        await InitializeAsync();
+        await _backupLock.WaitAsync();
+        try
+        {
+            var folder = Path.Combine(FileSystem.AppDataDirectory, "Backups");
+            Directory.CreateDirectory(folder);
+            var file = Path.Combine(folder, "AdvancedShoppingApp-" +
+                DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..6] + ".db3");
+            // VACUUM INTO creates a consistent SQLite snapshot even in WAL mode.
+            // SQLite cannot bind the path parameter in VACUUM INTO, so escape single quotes.
+            await _db.ExecuteAsync("VACUUM INTO '" + file.Replace("'", "''") + "'");
+            ValidateBackup(file);
+            return file;
+        }
+        finally { _backupLock.Release(); }
+    }
+
+    public async Task RestoreBackupAsync(string sourceFile)
+    {
+        if (!File.Exists(sourceFile)) throw new FileNotFoundException("فایل پشتیبان یافت نشد.");
+        await _backupLock.WaitAsync();
+        try
+        {
+            var staged = _dbPath + ".incoming";
+            var safety = _dbPath + ".before-restore";
+            File.Copy(sourceFile, staged, true);
+            try { ValidateBackup(staged); }
+            catch { File.Delete(staged); throw; }
+
+            await _db.CloseAsync();
+            try
+            {
+                // Preserve the current DB until the replacement has been validated.
+                if (File.Exists(safety)) File.Delete(safety);
+                if (File.Exists(_dbPath)) File.Move(_dbPath, safety);
+                File.Move(staged, _dbPath);
+                // Clean stale WAL/SHM files only after the database has been closed.
+                foreach (var suffix in new[] { "-wal", "-shm" })
+                {
+                    var sidecar = _dbPath + suffix;
+                    if (File.Exists(sidecar)) File.Delete(sidecar);
+                }
+                ValidateBackup(_dbPath);
+                _db = new SQLiteAsyncConnection(_dbPath);
+                _initialized = false;
+                await InitializeAsync();
+            }
+            catch
+            {
+                if (File.Exists(safety))
+                {
+                    if (File.Exists(_dbPath)) File.Delete(_dbPath);
+                    File.Move(safety, _dbPath);
+                }
+                _db = new SQLiteAsyncConnection(_dbPath);
+                _initialized = false;
+                throw;
+            }
+            finally { if (File.Exists(staged)) File.Delete(staged); }
+        }
+        finally { _backupLock.Release(); }
     }
 
     public async Task<List<Product>> GetProductsAsync(string? search = null)
