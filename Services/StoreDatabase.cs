@@ -1,6 +1,7 @@
 using AdvancedShoppingApp.Models;
 using SQLite;
 using System.Security.Cryptography;
+using System.IO.Compression;
 
 namespace AdvancedShoppingApp.Services;
 
@@ -116,6 +117,54 @@ public sealed class StoreDatabase
             finally { if (File.Exists(staged)) File.Delete(staged); }
         }
         finally { _backupLock.Release(); }
+    }
+
+    public async Task<string> CreateFullBackupAsync()
+    {
+        var dbSnapshot = await CreateBackupAsync();
+        var folder = Path.Combine(FileSystem.AppDataDirectory, "Backups");
+        var archive = Path.Combine(folder, "AdvancedShoppingApp-Full-" +
+            DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..6] + ".zip");
+        using (var zip = ZipFile.Open(archive, ZipArchiveMode.Create))
+        {
+            zip.CreateEntryFromFile(dbSnapshot, "database/advancedshoppingapp.db3", CompressionLevel.Optimal);
+            var invoices = Path.Combine(FileSystem.AppDataDirectory, "Invoices");
+            if (Directory.Exists(invoices))
+                foreach (var file in Directory.GetFiles(invoices, "*", SearchOption.TopDirectoryOnly))
+                    zip.CreateEntryFromFile(file, "invoices/" + Path.GetFileName(file), CompressionLevel.Optimal);
+        }
+        return archive;
+    }
+
+    public async Task RestoreFullBackupAsync(string source)
+    {
+        if (!source.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+        {
+            await RestoreBackupAsync(source);
+            return;
+        }
+        var work = Path.Combine(FileSystem.CacheDirectory, "restore-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(work);
+        try
+        {
+            using var zip = ZipFile.OpenRead(source);
+            var entry = zip.GetEntry("database/advancedshoppingapp.db3")
+                ?? throw new InvalidDataException("دیتابیس در فایل پشتیبان وجود ندارد.");
+            var staged = Path.Combine(work, "database.db3");
+            entry.ExtractToFile(staged);
+            ValidateBackup(staged);
+            await RestoreBackupAsync(staged);
+            var invoices = Path.Combine(FileSystem.AppDataDirectory, "Invoices");
+            Directory.CreateDirectory(invoices);
+            foreach (var item in zip.Entries)
+            {
+                if (!item.FullName.StartsWith("invoices/", StringComparison.Ordinal) || string.IsNullOrEmpty(item.Name)) continue;
+                if (item.Name != Path.GetFileName(item.FullName)) continue;
+                var target = Path.Combine(invoices, item.Name);
+                item.ExtractToFile(target, true);
+            }
+        }
+        finally { Directory.Delete(work, true); }
     }
 
     public async Task<string?> GetSettingAsync(string key)
