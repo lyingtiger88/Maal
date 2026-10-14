@@ -33,7 +33,7 @@ public sealed class BackupPage : ContentPage
                 Children =
                 {
                     new Label { Text = "حفاظت از اطلاعات فروشگاه", FontSize = 22, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#172B4D") },
-                    new Label { Text = "پشتیبان شامل محصولات، موجودی، فروش‌ها و اقلام فاکتورهاست. فایل را در Downloads، فضای ابری یا دستگاه دیگری نگه دارید. حذف برنامه ممکن است فایل‌های داخلی را پاک کند.", TextColor = Color.FromArgb("#425466") },
+                    new Label { Text = "پشتیبان ZIP شامل محصولات، موجودی، فروش‌ها، فاکتورها، تنظیمات و حساب‌های محلی و فایل‌های صادرشده فاکتور است. فایل را در Downloads، فضای ابری یا دستگاه دیگری نگه دارید. حذف برنامه ممکن است فایل‌های داخلی را پاک کند.", TextColor = Color.FromArgb("#425466") },
                     backup,
                     restore,
                     _status,
@@ -48,7 +48,7 @@ public sealed class BackupPage : ContentPage
         try
         {
             _status.Text = "در حال ساخت نسخه پشتیبان...";
-            var file = await _database.CreateBackupAsync();
+            var file = await _database.CreateFullBackupAsync();
             _status.Text = "نسخه پشتیبان بررسی و ساخته شد. آن را در خارج از برنامه ذخیره کنید.";
             await Share.Default.RequestAsync(new ShareFileRequest
             {
@@ -63,7 +63,7 @@ public sealed class BackupPage : ContentPage
     {
         try
         {
-            var selected = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "فایل پشتیبان .db3 را انتخاب کنید" });
+            var selected = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "فایل پشتیبان ZIP یا DB3 را انتخاب کنید" });
             if (selected is null) return;
             var confirm = await DisplayAlert("تأیید بازیابی",
                 "تمام کالاها و فروش‌های فعلی با اطلاعات فایل انتخاب‌شده جایگزین می‌شوند. ادامه می‌دهید؟",
@@ -71,16 +71,17 @@ public sealed class BackupPage : ContentPage
             if (!confirm) return;
 
             // Android content:// URIs are not filesystem paths: copy picker stream first.
-            var staged = Path.Combine(FileSystem.CacheDirectory, "restore-" + Guid.NewGuid().ToString("N") + ".db3");
+            var extension = selected.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? ".zip" : ".db3";
+            var staged = Path.Combine(FileSystem.CacheDirectory, "restore-" + Guid.NewGuid().ToString("N") + extension);
             try
             {
                 await using (var input = await selected.OpenReadAsync())
                 await using (var output = File.Create(staged))
                     await input.CopyToAsync(output);
                 _status.Text = "در حال بررسی سلامت فایل و بازیابی...";
-                await _database.RestoreBackupAsync(staged);
-                _status.Text = "بازیابی کامل شد. برای بارگذاری اطلاعات جدید به صفحه فروش برگردید.";
-                await DisplayAlert("بازیابی موفق", "اطلاعات دیتابیس جایگزین شد.", "باشه");
+                await _database.RestoreFullBackupAsync(staged);
+                _status.Text = "بازیابی کامل شد. برنامه را کاملاً ببندید و دوباره اجرا کنید.";
+                await DisplayAlert("بازیابی موفق", "اطلاعات بازیابی شد. برای بارگذاری تنظیمات و حساب، برنامه را کاملاً ببندید و دوباره باز کنید.", "باشه");
             }
             finally { if (File.Exists(staged)) File.Delete(staged); }
         }
