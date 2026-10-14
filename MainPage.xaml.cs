@@ -105,6 +105,11 @@ public partial class MainPage : ContentPage
         await Navigation.PushAsync(new InventoryEntryPage(_database));
     }
 
+    private async void OnBackupPageClicked(object sender, EventArgs e)
+    {
+        await Navigation.PushAsync(new BackupPage(_database));
+    }
+
     private void OnManualSearchClicked(object sender, EventArgs e)
     {
         SearchBox.Focus();
