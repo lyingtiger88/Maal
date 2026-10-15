@@ -47,6 +47,8 @@ public partial class MainPage : ContentPage
             TodayProfitLabel.Text = $"{summary.GrossProfit:N0} تومان";
             TodayInvoicesLabel.Text = ToPersianDigits(summary.InvoiceCount.ToString(CultureInfo.InvariantCulture));
             RecentSalesView.ItemsSource = await _database.GetRecentSalesAsync(50);
+            var payments = await _database.GetPaymentSummaryAsync(today, today.AddDays(1));
+            PaymentSummaryLabel.Text = $"دریافتی پوز: {payments.Pos:N0} | نقدی: {payments.Cash:N0} | نسیه: {payments.Credit:N0} | وصول‌شده: {payments.Received:N0} تومان";
         }
         catch (Exception ex)
         {
@@ -173,11 +175,14 @@ public partial class MainPage : ContentPage
             return;
         }
         var total = _cart.Sum(x => x.Total);
-        var confirm = await DisplayAlert("اتمام خرید", $"ثبت {_cart.Sum(x => x.Quantity)} قلم کالا به مبلغ {total:N0} تومان؟", "ثبت فاکتور", "انصراف");
+        var paymentMethod = PaymentPicker.SelectedIndex switch { 0 => "POS", 1 => "Cash", 2 => "Credit", _ => "" };
+        if (string.IsNullOrEmpty(paymentMethod)) { await DisplayAlert("روش پرداخت", "روش پرداخت را انتخاب کنید.", "باشه"); return; }
+        var methodTitle = paymentMethod == "POS" ? "کارت‌خوان" : paymentMethod == "Cash" ? "نقدی" : "نسیه";
+        var confirm = await DisplayAlert("اتمام خرید", $"ثبت {_cart.Sum(x => x.Quantity)} قلم به مبلغ {total:N0} تومان با روش {methodTitle}؟", "ثبت فاکتور", "انصراف");
         if (!confirm) return;
         try
         {
-            var sale = await _database.CompleteCartAsync(_cart.ToList());
+            var sale = await _database.CompleteCartAsync(_cart.ToList(), paymentMethod);
             _cart.Clear();
             UpdateCart();
             await RefreshProductsAsync();
