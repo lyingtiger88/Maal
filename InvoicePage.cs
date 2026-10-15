@@ -41,6 +41,8 @@ public sealed class InvoicePage : ContentPage
                     new Label { Text = "فاکتور فروش", TextColor = Microsoft.Maui.Graphics.Color.FromArgb("#172B4D"), FontSize = 25, FontAttributes = FontAttributes.Bold },
                     Row("شماره فاکتور", sale.InvoiceNumber),
                     Row("تاریخ", sale.SoldAtLocal.ToString("yyyy/MM/dd HH:mm")),
+                    Row("روش پرداخت", sale.PaymentMethodTitle),
+                    Row("وضعیت تسویه", sale.PaymentMethod == "Credit" ? "نسیه - طلب فروشگاه" : "پرداخت‌شده"),
                     _items,
                     Row("مبلغ کل", $"{sale.TotalAmount:N0} تومان"),
                     actions
@@ -99,6 +101,8 @@ public sealed class InvoicePage : ContentPage
                     column.Item().AlignRight().Text("فاکتور فروش").Bold().FontSize(20);
                     column.Item().AlignRight().Text($"شماره فاکتور: {_sale.InvoiceNumber}");
                     column.Item().AlignRight().Text($"تاریخ: {_sale.SoldAtLocal:yyyy/MM/dd HH:mm}");
+                    column.Item().AlignRight().Text($"روش پرداخت: {_sale.PaymentMethodTitle}");
+                    column.Item().AlignRight().Text(_sale.PaymentMethod == "Credit" ? "وضعیت: نسیه - طلب فروشگاه" : "وضعیت: پرداخت‌شده");
                     foreach (var line in _lines)
                         column.Item().AlignRight().Text($"{line.ProductName} - {line.Quantity} × {line.UnitPriceAtSale:N0} = {line.LineTotal:N0} تومان");
                     column.Item().PaddingTop(12).AlignRight().Text($"جمع کل: {_sale.TotalAmount:N0} تومان").Bold();
