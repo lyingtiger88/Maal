@@ -152,7 +152,7 @@ public sealed class BarcodeScannerPage : ContentPage
                 var characteristics = manager.GetCameraCharacteristics(id);
                 var directionValue = characteristics.Get(CameraCharacteristics.LensFacing) as Java.Lang.Integer;
                 if (directionValue is null) continue;
-                var facing = directionValue.IntValue() == (int)CameraMetadata.LensFacingFront
+                var facing = directionValue.IntValue() == 0
                     ? CameraLocation.Front : CameraLocation.Rear;
                 _cameraChoices.Add((id, facing));
                 _cameraPicker.Items.Add($"دوربین {id} - {(facing == CameraLocation.Front ? "جلو" : "پشت")}");
