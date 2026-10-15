@@ -225,7 +225,8 @@ public partial class MainPage : ContentPage
         try
         {
             var summary = await _database.GetSummaryAsync(from, to);
-            ReportLabel.Text = $"{title}\nفروش: {summary.Sales:N0} تومان\nبهای تمام‌شده: {summary.Cost:N0} تومان\nسود ناخالص: {summary.GrossProfit:N0} تومان\nتعداد فاکتور: {ToPersianDigits(summary.InvoiceCount.ToString(CultureInfo.InvariantCulture))}";
+            var payments = await _database.GetPaymentSummaryAsync(from, to);
+            ReportLabel.Text = $"{title}\nفروش: {summary.Sales:N0} تومان\nبهای تمام‌شده: {summary.Cost:N0} تومان\nسود ناخالص: {summary.GrossProfit:N0} تومان\nتعداد فاکتور: {ToPersianDigits(summary.InvoiceCount.ToString(CultureInfo.InvariantCulture))}\\nپوز: {payments.Pos:N0} تومان\\nنقدی: {payments.Cash:N0} تومان\\nنسیه (طلب فروشگاه): {payments.Credit:N0} تومان\\nمجموع وجه دریافت‌شده: {payments.Received:N0} تومان";
         }
         catch (Exception ex)
         {
