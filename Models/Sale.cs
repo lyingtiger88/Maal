@@ -19,6 +19,13 @@ public class Sale
     public decimal TotalCost { get; set; }
     public decimal DiscountAmount { get; set; }
     public string PaymentMethod { get; set; } = "Cash";
+    [Ignore]
+    public string PaymentMethodTitle => PaymentMethod switch
+    {
+        "POS" => "کارت‌خوان (پوز)",
+        "Credit" => "نسیه",
+        _ => "نقدی"
+    };
 }
 
 [Table("SaleItems")]
