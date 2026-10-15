@@ -294,10 +294,11 @@ public sealed class StoreDatabase
         return sale;
     }
 
-    public async Task<Sale> CompleteCartAsync(IReadOnlyList<CartLine> lines)
+    public async Task<Sale> CompleteCartAsync(IReadOnlyList<CartLine> lines, string paymentMethod = "POS")
     {
         await InitializeAsync();
         if (lines.Count == 0) throw new InvalidOperationException("سبد خرید خالی است.");
+        if (paymentMethod is not ("POS" or "Cash" or "Credit")) throw new ArgumentException("روش پرداخت نامعتبر است.", nameof(paymentMethod));
         if (lines.Any(x => x.Quantity <= 0 || x.UnitPrice < 0))
             throw new InvalidOperationException("تعداد یا قیمت نامعتبر است.");
         if (lines.GroupBy(x => x.ProductId).Any(g => g.Count() > 1))
@@ -306,7 +307,7 @@ public sealed class StoreDatabase
         {
             InvoiceNumber = $"INV-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}",
             SoldAtUtc = DateTime.UtcNow,
-            PaymentMethod = "Cash"
+            PaymentMethod = paymentMethod
         };
         await _db.RunInTransactionAsync(conn =>
         {
@@ -353,6 +354,18 @@ public sealed class StoreDatabase
             .OrderByDescending(s => s.SoldAtUtc)
             .Take(Math.Clamp(count, 1, 100))
             .ToListAsync();
+    }
+
+    public async Task<(decimal Pos, decimal Cash, decimal Credit, decimal Received)> GetPaymentSummaryAsync(DateTime fromLocal, DateTime toLocal)
+    {
+        await InitializeAsync();
+        var fromUtc = fromLocal.ToUniversalTime();
+        var toUtc = toLocal.ToUniversalTime();
+        var sales = await _db.Table<Sale>().Where(s => s.SoldAtUtc >= fromUtc && s.SoldAtUtc < toUtc).ToListAsync();
+        var pos = sales.Where(s => s.PaymentMethod == "POS").Sum(s => s.TotalAmount);
+        var cash = sales.Where(s => s.PaymentMethod == "Cash").Sum(s => s.TotalAmount);
+        var credit = sales.Where(s => s.PaymentMethod == "Credit").Sum(s => s.TotalAmount);
+        return (pos, cash, credit, pos + cash);
     }
 
     public async Task<(decimal Sales, decimal Cost, decimal GrossProfit, int InvoiceCount)> GetSummaryAsync(DateTime fromLocal, DateTime toLocal)
