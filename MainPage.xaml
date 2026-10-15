@@ -83,6 +83,14 @@
                             </DataTemplate>
                         </CollectionView.ItemTemplate>
                     </CollectionView>
+                    <Label Text="روش پرداخت" TextColor="#172B4D" FontAttributes="Bold"/>
+                    <Picker x:Name="PaymentPicker" Title="انتخاب روش پرداخت" SelectedIndex="0" TextColor="#172B4D" BackgroundColor="#F0F4F8">
+                        <Picker.Items>
+                            <x:String>کارت‌خوان (پوز)</x:String>
+                            <x:String>نقدی</x:String>
+                            <x:String>نسیه</x:String>
+                        </Picker.Items>
+                    </Picker>
                     <Button Text="اتمام خرید و ثبت فاکتور" Clicked="OnCheckoutClicked" BackgroundColor="#087F70" TextColor="White"/>
                 </VerticalStackLayout>
             </Border>
@@ -133,6 +141,7 @@
                         <Button Grid.Column="1" Text="این ماه" Clicked="OnMonthReportClicked" BackgroundColor="#E8EEFF" TextColor="#2457C5" FontSize="12" />
                         <Button Grid.Column="2" Text="امسال" Clicked="OnYearReportClicked" BackgroundColor="#F0F4F8" TextColor="#425466" FontSize="12" />
                     </Grid>
+                    <Label x:Name="PaymentSummaryLabel" Text="دریافتی کارت‌خوان: ۰ | نقدی: ۰ | نسیه: ۰" TextColor="#172B4D" FontSize="13"/>
                     <Label x:Name="ReportLabel" Text="برای مشاهده فروش و سود، یک بازه را انتخاب کنید." TextColor="#425466" LineHeight="1.3" />
                 </VerticalStackLayout>
             </Border>
@@ -152,6 +161,7 @@
                                 <Grid ColumnDefinitions="*,Auto" Padding="4,8" ColumnSpacing="8">
                                     <VerticalStackLayout Spacing="3">
                                         <Label Text="{Binding InvoiceNumber}" FontSize="12" FontAttributes="Bold" TextColor="#172B4D" />
+                                        <Label Text="{Binding PaymentMethodTitle}" FontSize="11" TextColor="#2457C5" />
                                         <Label Text="{Binding SoldAtLocal, StringFormat='{0:yyyy/MM/dd HH:mm}'}" FontSize="11" TextColor="#65758B" />
                                     </VerticalStackLayout>
                                     <VerticalStackLayout Grid.Column="1" Spacing="3"><Label Text="{Binding TotalAmount, StringFormat='{0:N0} تومان'}" FontSize="13" FontAttributes="Bold" TextColor="#087F70" /><Button Text="فاکتور / اشتراک" CommandParameter="{Binding .}" Clicked="OnOpenInvoiceClicked" FontSize="11" BackgroundColor="#E8EEFF" TextColor="#2457C5" /></VerticalStackLayout>
