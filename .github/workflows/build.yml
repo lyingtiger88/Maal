@@ -3,6 +3,8 @@ name: Build Android APK
 on:
   push:
     branches: [ feature/store-mvp, feature/customer-debtors ]
+  pull_request:
+    branches: [ feature/store-mvp ]
     paths:
       - '**.cs'
       - '**.xaml'
