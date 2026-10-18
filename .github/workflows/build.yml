@@ -25,20 +25,45 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Setup .NET 9
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 9.0.x
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: '17'
+
+      - name: Show build environment
+        run: |
+          dotnet --info
+          java -version
+
       - name: Install Android MAUI workload
-        run: dotnet workload install maui-android
+        run: dotnet workload install maui-android --ignore-failed-sources
+
       - name: Restore
         run: dotnet restore AdvancedShoppingApp.csproj
+
       - name: Publish Android APK
-        run: dotnet publish AdvancedShoppingApp.csproj -f net9.0-android -c Release --no-restore -p:AndroidPackageFormat=apk
+        run: dotnet publish AdvancedShoppingApp.csproj -f net9.0-android -c Release --no-restore -p:AndroidPackageFormats=apk -o artifacts/apk
+
+      - name: List generated packages
+        if: always()
+        run: |
+          if (Test-Path artifacts/apk) {
+            Get-ChildItem artifacts/apk -Recurse | Select-Object FullName, Length
+          } else {
+            Write-Host "APK output directory was not created."
+          }
+
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: AdvancedShoppingApp-Android-APK
-          path: bin/Release/net9.0-android/publish/*.apk
+          path: artifacts/apk/*.apk
           if-no-files-found: error
           retention-days: 14
