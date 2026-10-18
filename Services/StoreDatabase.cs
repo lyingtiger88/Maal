@@ -28,7 +28,12 @@ public sealed class StoreDatabase
             if (_initialized) return;
             await _db.CreateTableAsync<Product>();
             await _db.CreateTableAsync<Sale>();
+            // SQLite CreateTable does not add columns to an existing installation.
+            var saleColumns = await _db.GetTableInfoAsync("Sales");
+            if (!saleColumns.Any(column => column.Name == nameof(Sale.CustomerName)))
+                await _db.ExecuteAsync("ALTER TABLE Sales ADD COLUMN CustomerName TEXT NOT NULL DEFAULT ''");
             await _db.CreateTableAsync<SaleItem>();
+            await _db.CreateTableAsync<DebtorSummary>();
             await _db.CreateTableAsync<AppSetting>();
             await _db.CreateTableAsync<LocalAccount>();
             _initialized = true;
@@ -294,7 +299,7 @@ public sealed class StoreDatabase
         return sale;
     }
 
-    public async Task<Sale> CompleteCartAsync(IReadOnlyList<CartLine> lines, string paymentMethod = "POS")
+    public async Task<Sale> CompleteCartAsync(IReadOnlyList<CartLine> lines, string paymentMethod = "POS", string customerName = "")
     {
         await InitializeAsync();
         if (lines.Count == 0) throw new InvalidOperationException("سبد خرید خالی است.");
@@ -307,8 +312,11 @@ public sealed class StoreDatabase
         {
             InvoiceNumber = $"INV-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}",
             SoldAtUtc = DateTime.UtcNow,
-            PaymentMethod = paymentMethod
+            PaymentMethod = paymentMethod,
+            CustomerName = paymentMethod == "Credit" ? customerName.Trim() : string.Empty
         };
+        if (paymentMethod == "Credit" && string.IsNullOrWhiteSpace(customerName))
+            throw new InvalidOperationException("برای فاکتور نسیه باید نام مشتری ثبت شود.");
         await _db.RunInTransactionAsync(conn =>
         {
             var items = new List<SaleItem>();
@@ -354,6 +362,27 @@ public sealed class StoreDatabase
             .OrderByDescending(s => s.SoldAtUtc)
             .Take(Math.Clamp(count, 1, 100))
             .ToListAsync();
+    }
+
+    public async Task<List<DebtorSummary>> GetDebtorsAsync()
+    {
+        await InitializeAsync();
+        var creditSales = await _db.Table<Sale>()
+            .Where(s => s.PaymentMethod == "Credit")
+            .ToListAsync();
+
+        return creditSales
+            .Where(s => !string.IsNullOrWhiteSpace(s.CustomerName))
+            .GroupBy(s => s.CustomerName.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(group => new DebtorSummary
+            {
+                CustomerName = group.OrderBy(s => s.CustomerName).First().CustomerName.Trim(),
+                InvoiceCount = group.Count(),
+                TotalDebt = group.Sum(s => s.TotalAmount),
+                LastInvoiceAtUtc = group.Max(s => s.SoldAtUtc)
+            })
+            .OrderByDescending(d => d.TotalDebt)
+            .ToList();
     }
 
     public async Task<(decimal Pos, decimal Cash, decimal Credit, decimal Received)> GetPaymentSummaryAsync(DateTime fromLocal, DateTime toLocal)
