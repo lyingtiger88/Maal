@@ -178,11 +178,21 @@ public partial class MainPage : ContentPage
         var paymentMethod = PaymentPicker.SelectedIndex switch { 0 => "POS", 1 => "Cash", 2 => "Credit", _ => "" };
         if (string.IsNullOrEmpty(paymentMethod)) { await DisplayAlert("روش پرداخت", "روش پرداخت را انتخاب کنید.", "باشه"); return; }
         var methodTitle = paymentMethod == "POS" ? "کارت‌خوان" : paymentMethod == "Cash" ? "نقدی" : "نسیه";
-        var confirm = await DisplayAlert("اتمام خرید", $"ثبت {_cart.Sum(x => x.Quantity)} قلم به مبلغ {total:N0} تومان با روش {methodTitle}؟", "ثبت فاکتور", "انصراف");
+        var customerName = string.Empty;
+        if (paymentMethod == "Credit")
+        {
+            customerName = (await DisplayPromptAsync("ثبت مشتری بدهکار", "نام و نام خانوادگی مشتری را وارد کنید:", "ادامه", "انصراف", maxLength: 120, keyboard: Keyboard.Text))?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(customerName))
+            {
+                await DisplayAlert("نام مشتری لازم است", "برای ثبت فاکتور نسیه باید نام مشتری وارد شود.", "باشه");
+                return;
+            }
+        }
+        var confirm = await DisplayAlert("اتمام خرید", $"ثبت {_cart.Sum(x => x.Quantity)} قلم به مبلغ {total:N0} تومان با روش {methodTitle}" + (paymentMethod == "Credit" ? $" برای {customerName}" : string.Empty) + "؟", "ثبت فاکتور", "انصراف");
         if (!confirm) return;
         try
         {
-            var sale = await _database.CompleteCartAsync(_cart.ToList(), paymentMethod);
+            var sale = await _database.CompleteCartAsync(_cart.ToList(), paymentMethod, customerName);
             _cart.Clear();
             UpdateCart();
             await RefreshProductsAsync();
@@ -196,6 +206,18 @@ public partial class MainPage : ContentPage
     {
         if (sender is Button { CommandParameter: Sale sale })
             await Navigation.PushAsync(new InvoicePage(_database, sale));
+    }
+
+    private async void OnDebtorsClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            await Navigation.PushAsync(new DebtorsPage(_database));
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("خطا در فهرست بدهکارها", ex.Message, "باشه");
+        }
     }
 
     private void OnGridViewClicked(object sender, EventArgs e) => ProductLayout.Span = 2;
