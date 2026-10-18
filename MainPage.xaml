@@ -37,6 +37,7 @@
 
             <Button Text="تنظیمات" Clicked="OnSettingsClicked" BackgroundColor="#2457C5" TextColor="White" />
             <Button Text="پشتیبان‌گیری / بازیابی اطلاعات" Clicked="OnBackupPageClicked" BackgroundColor="#334155" TextColor="White" />
+            <Button Text="مدیریت مشتریان بدهکار" Clicked="OnDebtorsClicked" BackgroundColor="#9A3412" TextColor="White" />
             <Label Text="فروش کالا" FontSize="21" FontAttributes="Bold" TextColor="#172B4D" />
             <Label Text="بارکد را اسکن کنید یا نام و کد کالا را به صورت دستی جستجو کنید." TextColor="#65758B" FontSize="13" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
