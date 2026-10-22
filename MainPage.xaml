@@ -9,7 +9,7 @@
         <VerticalStackLayout Padding="16" Spacing="16">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <VerticalStackLayout Spacing="3" VerticalOptions="Center">
-                    <Label Text="صفحه فروش" FontSize="27" FontAttributes="Bold" TextColor="#172B4D" />
+                    <Label Text="مال | Maal" FontSize="27" FontAttributes="Bold" TextColor="#172B4D" />
                     <Label Text="مدیریت ساده و سریع فروش" FontSize="13" TextColor="#65758B" />
                 </VerticalStackLayout>
                 <Border Grid.Column="1" Background="#E0F2EF" StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="12" VerticalOptions="Center">
