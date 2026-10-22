@@ -39,4 +39,4 @@ jobs:
           name: AdvancedShoppingApp-Android-APK
           path: bin/Release/net9.0-android/publish/*.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
