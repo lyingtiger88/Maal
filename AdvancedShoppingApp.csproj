@@ -12,10 +12,11 @@
     <ApplicationTitle>مال</ApplicationTitle>
     <ApplicationId>com.bdfar.advancedshoppingapp</ApplicationId>
     <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
-    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationVersion>2</ApplicationVersion>
   </PropertyGroup>
   <ItemGroup>
-    <MauiIcon Include="Resources/AppIcon/maal.svg" />
+    <MauiIcon Include="Resources/AppIcon/appicon.svg" BaseSize="1024,1024" />
+    <MauiImage Include="Resources/Images/maal_brand.svg" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="ZXing.Net.Maui.Controls" Version="0.5.2" />
