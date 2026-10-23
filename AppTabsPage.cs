@@ -27,7 +27,7 @@ public sealed class AppTabsPage : TabbedPage
         });
         Children.Add(new NavigationPage(inventory)
         {
-            Title = "ثبت ورودی کالا",
+            Title = "موجودی کالا",
             BarBackgroundColor = Color.FromArgb("#0733AA"),
             BarTextColor = Colors.White
         });
