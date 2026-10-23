@@ -27,7 +27,8 @@ public sealed class SettingsPage : ContentPage
             // Default light theme keeps the existing fixed-color layouts readable.
             Application.Current!.UserAppTheme = theme.SelectedIndex == 1 ? AppTheme.Dark :
                 theme.SelectedIndex == 2 ? AppTheme.Unspecified : AppTheme.Light;
-            note.Text = "تنظیمات ذخیره شد. برخی متن‌های فعلی برنامه هنوز واحد تومان را به صورت ثابت نمایش می‌دهند.";
+            Money.SetUnit(currency.SelectedItem?.ToString());
+            note.Text = "تنظیمات ذخیره شد. واحد پول در سراسر برنامه اعمال می‌شود.";
         };
         var account = new Button { Text = "حساب کاربری / ثبت حساب", BackgroundColor = Color.FromArgb("#2457C5"), TextColor = Colors.White };
         account.Clicked += async (_, _) =>
@@ -59,6 +60,7 @@ public sealed class SettingsPage : ContentPage
         {
             storeName.Text = await db.GetSettingAsync("ui.storeName") ?? "";
             currency.SelectedIndex = (await db.GetSettingAsync("ui.currency")) == "ریال" ? 1 : 0;
+            Money.SetUnit(currency.SelectedItem?.ToString());
             var t = await db.GetSettingAsync("ui.theme");
             theme.SelectedIndex = t == "تیره" ? 1 : t == "سیستم" ? 2 : 0;
         }
