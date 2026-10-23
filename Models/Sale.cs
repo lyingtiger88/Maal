@@ -19,6 +19,10 @@ public class Sale
     public decimal TotalCost { get; set; }
     public decimal DiscountAmount { get; set; }
     public string PaymentMethod { get; set; } = "Cash";
+
+    // Customer details are stored on the invoice so old invoices remain auditable.
+    public string CustomerName { get; set; } = string.Empty;
+
     [Ignore]
     public string PaymentMethodTitle => PaymentMethod switch
     {
