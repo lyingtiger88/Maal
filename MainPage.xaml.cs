@@ -104,7 +104,10 @@ public partial class MainPage : ContentPage
 
     private async void OnOpenInventoryClicked(object sender, EventArgs e)
     {
-        await Navigation.PushAsync(new InventoryEntryPage(_database));
+        if (Application.Current?.MainPage is AppTabsPage tabs)
+            tabs.CurrentPage = tabs.Children[1];
+        else
+            await Navigation.PushAsync(new InventoryEntryPage(_database));
     }
 
     private async void OnSettingsClicked(object sender, EventArgs e)
