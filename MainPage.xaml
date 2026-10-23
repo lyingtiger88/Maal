@@ -103,6 +103,7 @@
                 <Button Grid.Column="2" Text="☰" Clicked="OnListViewClicked" BackgroundColor="#E8EEFF" TextColor="#2457C5" Padding="12,7" />
             </Grid>
 
+            <Picker x:Name="SalesCategoryFilter" Title="دسته‌بندی کالاها" SelectedIndexChanged="OnSalesCategoryChanged" TextColor="#172B4D" BackgroundColor="White" />
             <CollectionView x:Name="ProductsView" SelectionMode="None" HeightRequest="420">
                 <CollectionView.ItemsLayout>
                     <GridItemsLayout x:Name="ProductLayout" Orientation="Vertical" Span="2" HorizontalItemSpacing="8" VerticalItemSpacing="8" />
@@ -111,7 +112,7 @@
                     <Border BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 16" Padding="22">
                         <VerticalStackLayout Spacing="6" HorizontalOptions="Center">
                             <Label Text="هنوز کالایی ثبت نشده" FontSize="16" FontAttributes="Bold" TextColor="#172B4D" />
-                            <Label Text="فرم بالا را برای افزودن اولین کالا تکمیل کنید." FontSize="12" TextColor="#65758B" HorizontalTextAlignment="Center" />
+                            <Label Text="برای افزودن کالا به سربرگ موجودی کالا بروید." FontSize="12" TextColor="#65758B" HorizontalTextAlignment="Center" />
                         </VerticalStackLayout>
                     </Border>
                 </CollectionView.EmptyView>
