@@ -2,15 +2,20 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
  xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
  x:Class="AdvancedShoppingApp.InventoryEntryPage"
- Title="ثبت ورود کالا" FlowDirection="RightToLeft" BackgroundColor="#F4F7FB">
+ Title="موجودی کالا" FlowDirection="RightToLeft" BackgroundColor="#F4F7FB">
  <ScrollView>
   <VerticalStackLayout Padding="16" Spacing="14">
-   <Label Text="ثبت ورود کالا" FontSize="26" FontAttributes="Bold" TextColor="#172B4D" />
-   <Label Text="کالای جدید را تعریف کنید یا موجودی یک کالا را افزایش دهید." TextColor="#65758B"/>
+   <Label Text="موجودی کالا" FontSize="26" FontAttributes="Bold" TextColor="#172B4D" />
+   <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
+    <Button Text="ثبت کالا" Clicked="OnShowForm" BackgroundColor="#2457C5" TextColor="White"/>
+    <Button Grid.Column="1" Text="موجودی و عملیات" Clicked="OnShowInventory" BackgroundColor="#087F70" TextColor="White" FontSize="12"/>
+    <Button Grid.Column="2" Text="دسته‌بندی‌ها" Clicked="OnShowCategories" BackgroundColor="#334155" TextColor="White" FontSize="12"/>
+   </Grid>
             <Border x:Name="ProductForm" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 18" Padding="16">
                 <VerticalStackLayout Spacing="11">
                     <Label Text="ثبت کالای جدید" FontSize="19" FontAttributes="Bold" TextColor="#172B4D" />
                     <Entry x:Name="NameEntry" Placeholder="نام کالا *" />
+                    <Picker x:Name="CategoryPicker" Title="دسته‌بندی کالا (اختیاری)" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <Entry x:Name="SkuEntry" Grid.Column="0" Placeholder="کد داخلی" />
                         <Entry x:Name="BarcodeEntry" Grid.Column="1" Placeholder="بارکد" />
@@ -28,7 +33,39 @@
                     <Button Text="ذخیره کالا" Clicked="OnSaveProductClicked" BackgroundColor="#087F70" TextColor="White" />
                 </VerticalStackLayout>
             </Border>
-
+   <VerticalStackLayout x:Name="InventoryPanel" Spacing="10" IsVisible="False">
+    <Label Text="موجودی کالاهای ثبت‌شده" FontSize="21" FontAttributes="Bold" TextColor="#172B4D"/>
+    <SearchBar x:Name="InventorySearch" Placeholder="جستجوی کالا یا بارکد" TextChanged="OnInventorySearchChanged"/>
+    <Picker x:Name="InventoryCategoryFilter" Title="فیلتر دسته‌بندی" SelectedIndexChanged="OnInventoryCategoryChanged"/>
+    <CollectionView x:Name="InventoryList" HeightRequest="360" SelectionMode="Single" SelectionChanged="OnInventorySelectionChanged">
+     <CollectionView.ItemTemplate><DataTemplate><Border BackgroundColor="White" Stroke="#E2E8F0" Padding="10" Margin="2">
+      <VerticalStackLayout Spacing="4">
+       <Label Text="{Binding Name}" FontAttributes="Bold" TextColor="#172B4D"/>
+       <Label Text="{Binding Category, StringFormat='دسته: {0}'}" TextColor="#65758B"/>
+       <Label Text="{Binding StockQuantity, StringFormat='موجودی: {0}'}" TextColor="#087F70"/>
+      </VerticalStackLayout>
+     </Border></DataTemplate></CollectionView.ItemTemplate>
+    </CollectionView>
+    <Label x:Name="SelectedStockLabel" Text="برای عملیات، یک کالا را انتخاب کنید." TextColor="#172B4D"/>
+    <Entry x:Name="MovementQuantity" Placeholder="تعداد عملیات" Keyboard="Numeric"/>
+    <Entry x:Name="MovementDestination" Placeholder="مقصد انتقال (برای انتقال الزامی)"/>
+    <Entry x:Name="MovementNotes" Placeholder="توضیح عملیات"/>
+    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
+     <Button Text="انتقال" Clicked="OnTransferClicked" BackgroundColor="#2457C5" TextColor="White"/>
+     <Button Grid.Column="1" Text="ثبت خرابی" Clicked="OnDamageClicked" BackgroundColor="#B45309" TextColor="White"/>
+     <Button Grid.Column="2" Text="برگشت کالا" Clicked="OnReturnClicked" BackgroundColor="#087F70" TextColor="White"/>
+    </Grid>
+    <Label Text="تاریخچه عملیات کالا" FontAttributes="Bold" TextColor="#172B4D"/>
+    <VerticalStackLayout x:Name="MovementHistory" Spacing="4"/>
+   </VerticalStackLayout>
+   <VerticalStackLayout x:Name="CategoriesPanel" IsVisible="False" Spacing="12">
+    <Label Text="مدیریت دسته‌بندی کالا" FontSize="21" FontAttributes="Bold" TextColor="#172B4D"/>
+    <Entry x:Name="CategoryNameEntry" Placeholder="نام دسته‌بندی جدید"/>
+    <Button Text="افزودن دسته‌بندی" Clicked="OnAddCategoryClicked" BackgroundColor="#087F70" TextColor="White"/>
+    <Picker x:Name="EditCategoryPicker" Title="دسته‌بندی برای ویرایش"/>
+    <Entry x:Name="RenameCategoryEntry" Placeholder="نام جدید دسته‌بندی"/>
+    <Button Text="تغییر نام دسته‌بندی" Clicked="OnRenameCategoryClicked" BackgroundColor="#2457C5" TextColor="White"/>
+   </VerticalStackLayout>
   </VerticalStackLayout>
  </ScrollView>
 </ContentPage>
