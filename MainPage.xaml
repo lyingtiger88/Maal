@@ -47,11 +47,11 @@
                 <Border BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 16" Padding="12">
                     <VerticalStackLayout Spacing="8">
                         <Border Background="#E0F2EF" StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="8" HorizontalOptions="Start">
-                            <Label Text="＋" FontSize="22" TextColor="#087F70" />
+                            <Label Text="♟" FontSize="22" TextColor="#087F70" />
                         </Border>
-                        <Label Text="ثبت کالای جدید" FontSize="14" FontAttributes="Bold" TextColor="#172B4D" />
-                        <Label Text="از سربرگ ثبت ورودی کالا" FontSize="11" TextColor="#65758B" />
-                        <Button Text="ثبت کالا" Clicked="OnOpenInventoryClicked" BackgroundColor="#087F70" TextColor="White" FontSize="12" Padding="10,8" />
+                        <Label Text="مشاهده بدهکاران" FontSize="14" FontAttributes="Bold" TextColor="#172B4D" />
+                        <Label Text="مشتریان و مانده حساب" FontSize="11" TextColor="#65758B" />
+                        <Button Text="مشاهده بدهکاران" Clicked="OnOpenDebtorsClicked" BackgroundColor="#087F70" TextColor="White" FontSize="12" Padding="10,8" />
                     </VerticalStackLayout>
                 </Border>
                 <Border Grid.Column="1" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 16" Padding="12">
@@ -89,6 +89,7 @@
                             <x:String>نسیه</x:String>
                         </Picker.Items>
                     </Picker>
+                    <Picker x:Name="CreditCustomerPicker" Title="مشتری برای فروش نسیه" TextColor="#172B4D" BackgroundColor="#F0F4F8" />
                     <Button Text="اتمام خرید و ثبت فاکتور" Clicked="OnCheckoutClicked" BackgroundColor="#087F70" TextColor="White"/>
                 </VerticalStackLayout>
             </Border>
