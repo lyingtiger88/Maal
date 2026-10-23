@@ -9,6 +9,7 @@ public partial class MainPage : ContentPage
 {
     private readonly StoreDatabase _database;
     private readonly List<CartLine> _cart = new();
+    private bool _loadingSalesCategories;
 
     public MainPage(StoreDatabase database)
     {
@@ -22,6 +23,7 @@ public partial class MainPage : ContentPage
         await RefreshProductsAsync();
         await RefreshDashboardAsync();
         await RefreshCustomersAsync();
+        await RefreshSalesCategoriesAsync();
     }
 
     private async Task RefreshCustomersAsync()
@@ -35,11 +37,28 @@ public partial class MainPage : ContentPage
         catch (Exception ex) { await DisplayAlert("خطا در فهرست مشتریان", ex.Message, "باشه"); }
     }
 
+    private async Task RefreshSalesCategoriesAsync()
+    {
+        var previous=SalesCategoryFilter.SelectedItem?.ToString();
+        var items=new List<string>{"همه دسته‌ها"};
+        items.AddRange((await _database.GetCategoriesAsync()).Select(x=>x.Name));
+        _loadingSalesCategories=true;
+        SalesCategoryFilter.ItemsSource=items;
+        SalesCategoryFilter.SelectedItem=items.FirstOrDefault(x=>x==previous)??"همه دسته‌ها";
+        _loadingSalesCategories=false;
+        await RefreshProductsAsync();
+    }
+    private async void OnSalesCategoryChanged(object sender,EventArgs e)
+    {
+        if(!_loadingSalesCategories)await RefreshProductsAsync();
+    }
     private async Task RefreshProductsAsync()
     {
         try
         {
             var products = await _database.GetProductsAsync(SearchBox.Text);
+            var category=SalesCategoryFilter.SelectedItem?.ToString();
+            if(category is not null and not "همه دسته‌ها") products=products.Where(p=>p.Category==category).ToList();
             ProductsView.ItemsSource = products;
             CountLabel.Text = $"{ToPersianDigits(products.Count.ToString(CultureInfo.InvariantCulture))} کالا";
         }
