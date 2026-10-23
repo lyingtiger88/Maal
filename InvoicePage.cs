@@ -44,7 +44,7 @@ public sealed class InvoicePage : ContentPage
                     Row("روش پرداخت", sale.PaymentMethodTitle),
                     Row("وضعیت تسویه", sale.PaymentMethod == "Credit" ? "نسیه - طلب فروشگاه" : "پرداخت‌شده"),
                     _items,
-                    Row("مبلغ کل", $"{sale.TotalAmount:N0} تومان"),
+                    Row("مبلغ کل", $"{Money.Format(sale.TotalAmount)}"),
                     actions
                 }
             }
@@ -59,7 +59,7 @@ public sealed class InvoicePage : ContentPage
             _lines = await _database.GetSaleItemsAsync(_sale.Id);
             _items.Children.Clear();
             foreach (var line in _lines)
-                _items.Children.Add(Row($"{line.ProductName} × {line.Quantity}", $"{line.LineTotal:N0} تومان"));
+                _items.Children.Add(Row($"{line.ProductName} × {line.Quantity}", $"{Money.Format(line.LineTotal)}"));
         }
         catch (Exception ex) { _status.Text = ex.Message; }
     }
@@ -104,8 +104,8 @@ public sealed class InvoicePage : ContentPage
                     column.Item().AlignRight().Text($"روش پرداخت: {_sale.PaymentMethodTitle}");
                     column.Item().AlignRight().Text(_sale.PaymentMethod == "Credit" ? "وضعیت: نسیه - طلب فروشگاه" : "وضعیت: پرداخت‌شده");
                     foreach (var line in _lines)
-                        column.Item().AlignRight().Text($"{line.ProductName} - {line.Quantity} × {line.UnitPriceAtSale:N0} = {line.LineTotal:N0} تومان");
-                    column.Item().PaddingTop(12).AlignRight().Text($"جمع کل: {_sale.TotalAmount:N0} تومان").Bold();
+                        column.Item().AlignRight().Text($"{line.ProductName} - {line.Quantity} × {Money.Number(line.UnitPriceAtSale)} = {Money.Format(line.LineTotal)}");
+                    column.Item().PaddingTop(12).AlignRight().Text($"جمع کل: {Money.Format(_sale.TotalAmount)}").Bold();
                 });
             });
         });
