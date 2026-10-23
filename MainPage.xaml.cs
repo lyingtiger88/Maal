@@ -21,6 +21,18 @@ public partial class MainPage : ContentPage
         base.OnAppearing();
         await RefreshProductsAsync();
         await RefreshDashboardAsync();
+        await RefreshCustomersAsync();
+    }
+
+    private async Task RefreshCustomersAsync()
+    {
+        try
+        {
+            var clients = await _database.GetCustomersAsync();
+            CreditCustomerPicker.ItemDisplayBinding = new Binding(nameof(Customer.Name));
+            CreditCustomerPicker.ItemsSource = clients;
+        }
+        catch (Exception ex) { await DisplayAlert("خطا در فهرست مشتریان", ex.Message, "باشه"); }
     }
 
     private async Task RefreshProductsAsync()
@@ -110,6 +122,11 @@ public partial class MainPage : ContentPage
             await Navigation.PushAsync(new InventoryEntryPage(_database));
     }
 
+    private async void OnOpenDebtorsClicked(object sender, EventArgs e)
+    {
+        await Navigation.PushAsync(new CustomersPage(_database));
+    }
+
     private async void OnSettingsClicked(object sender, EventArgs e)
     {
         await Navigation.PushAsync(new SettingsPage(_database, this));
@@ -180,12 +197,18 @@ public partial class MainPage : ContentPage
         var total = _cart.Sum(x => x.Total);
         var paymentMethod = PaymentPicker.SelectedIndex switch { 0 => "POS", 1 => "Cash", 2 => "Credit", _ => "" };
         if (string.IsNullOrEmpty(paymentMethod)) { await DisplayAlert("روش پرداخت", "روش پرداخت را انتخاب کنید.", "باشه"); return; }
+        var selectedCustomer = CreditCustomerPicker.SelectedItem as Customer;
+        if (paymentMethod == "Credit" && selectedCustomer is null)
+        {
+            await DisplayAlert("انتخاب مشتری", "برای ثبت فروش نسیه، ابتدا مشخصات مشتری را در بخش بدهکاران ثبت و سپس او را انتخاب کنید.", "باشه");
+            return;
+        }
         var methodTitle = paymentMethod == "POS" ? "کارت‌خوان" : paymentMethod == "Cash" ? "نقدی" : "نسیه";
         var confirm = await DisplayAlert("اتمام خرید", $"ثبت {_cart.Sum(x => x.Quantity)} قلم به مبلغ {total:N0} تومان با روش {methodTitle}؟", "ثبت فاکتور", "انصراف");
         if (!confirm) return;
         try
         {
-            var sale = await _database.CompleteCartAsync(_cart.ToList(), paymentMethod);
+            var sale = await _database.CompleteCartAsync(_cart.ToList(), paymentMethod, paymentMethod == "Credit" ? selectedCustomer?.Id : null);
             _cart.Clear();
             UpdateCart();
             await RefreshProductsAsync();
