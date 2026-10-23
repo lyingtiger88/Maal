@@ -27,9 +27,9 @@
                     </Grid>
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <Entry x:Name="StockEntry" Grid.Column="0" Placeholder="تعداد موجودی" Keyboard="Numeric" />
-                        <Entry x:Name="CostEntry" Grid.Column="1" Placeholder="قیمت پایه (تومان)" Keyboard="Numeric" />
+                        <Entry x:Name="CostEntry" Grid.Column="1" Placeholder="قیمت پایه (واحد انتخاب‌شده)" Keyboard="Numeric" />
                     </Grid>
-                    <Entry x:Name="PriceEntry" Placeholder="قیمت فروش (تومان)" Keyboard="Numeric" />
+                    <Entry x:Name="PriceEntry" Placeholder="قیمت فروش (واحد انتخاب‌شده)" Keyboard="Numeric" />
                     <Button Text="ذخیره کالا" Clicked="OnSaveProductClicked" BackgroundColor="#087F70" TextColor="White" />
                 </VerticalStackLayout>
             </Border>
