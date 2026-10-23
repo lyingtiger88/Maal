@@ -16,7 +16,7 @@ public partial class App : Application
                 var complete = await db.GetSettingAsync("startup.completed");
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
-                    MainPage = new NavigationPage(complete == "true" ? sales : new WelcomePage(db, sales));
+                    MainPage = complete == "true" ? new AppTabsPage(db, sales) : new NavigationPage(new WelcomePage(db, sales));
                 });
             }
             catch
