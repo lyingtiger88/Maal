@@ -13,6 +13,7 @@ public partial class App : Application
         {
             try
             {
+                Money.SetUnit(await db.GetSettingAsync("ui.currency"));
                 var complete = await db.GetSettingAsync("startup.completed");
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
