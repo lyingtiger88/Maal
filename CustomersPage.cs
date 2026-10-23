@@ -9,7 +9,7 @@ public sealed class CustomersPage : ContentPage
  readonly Entry phone = new() { Placeholder="شماره تماس", Keyboard=Keyboard.Telephone, TextColor=Colors.Black };
  readonly Entry address = new() { Placeholder="نشانی", TextColor=Colors.Black };
  readonly Entry note = new() { Placeholder="توضیحات مشتری", TextColor=Colors.Black };
- readonly Entry amount = new() { Placeholder="مبلغ (تومان)", Keyboard=Keyboard.Numeric, TextColor=Colors.Black };
+ readonly Entry amount = new() { Placeholder="مبلغ (واحد انتخاب‌شده)", Keyboard=Keyboard.Numeric, TextColor=Colors.Black };
  readonly Entry details = new() { Placeholder="شرح بدهی یا پرداخت", TextColor=Colors.Black };
  readonly Picker customerPicker = new() { Title="انتخاب مشتری", TextColor=Colors.Black };
  readonly Label balance = new() { TextColor=Color.FromArgb("#172B4D"), FontSize=18, FontAttributes=FontAttributes.Bold };
@@ -57,7 +57,7 @@ public sealed class CustomersPage : ContentPage
     var balances=await db.GetDebtorBalancesAsync();
     if(balances.Count==0)debtors.Children.Add(new Label{Text="بدهکاری ثبت نشده است.",TextColor=Colors.Gray});
     foreach(var item in balances) {
-      var button=Btn($"{item.Customer.Name} | {item.Balance:N0} تومان","#E8EEFF");
+      var button=Btn($"{item.Customer.Name} | {Money.Format(item.Balance)}","#E8EEFF");
       button.TextColor=Color.FromArgb("#172B4D");
       button.Clicked+=(_,_)=>customerPicker.SelectedItem=customers.First(c=>c.Id==item.Customer.Id);
       debtors.Children.Add(button);
@@ -70,7 +70,7 @@ public sealed class CustomersPage : ContentPage
    history.Children.Clear();
    if(customerPicker.SelectedItem is not Customer customer){balance.Text="مشتری انتخاب نشده است";return;}
    var entries=await db.GetCustomerLedgerAsync(customer.Id);
-   balance.Text=$"مانده بدهی: {entries.Sum(x=>x.Amount):N0} تومان";
+   balance.Text=$"مانده بدهی: {Money.Format(entries.Sum(x=>x.Amount))}";
    foreach(var entry in entries.OrderByDescending(x=>x.CreatedUtc))
        history.Children.Add(new Label {Text=entry.Display,TextColor=Color.FromArgb("#425466")});
  }
@@ -80,7 +80,7 @@ public sealed class CustomersPage : ContentPage
    var digits=(amount.Text??"").Replace('۰','0').Replace('۱','1').Replace('۲','2').Replace('۳','3').Replace('۴','4').Replace('۵','5').Replace('۶','6').Replace('۷','7').Replace('۸','8').Replace('۹','9').Replace('٬',',');
    if(!decimal.TryParse(digits,NumberStyles.Number,CultureInfo.InvariantCulture,out var value)||value<=0)
    {await DisplayAlert("مبلغ","مبلغ مثبت و معتبر وارد کنید.","باشه");return;}
-   try {await db.AddCustomerLedgerEntryAsync(c.Id,payment?-value:value,details.Text?.Trim()??(payment?"دریافت وجه":"ثبت بدهی"));
+   try {await db.AddCustomerLedgerEntryAsync(c.Id,payment?-Money.ToStored(value):Money.ToStored(value),details.Text?.Trim()??(payment?"دریافت وجه":"ثبت بدهی"));
         amount.Text=details.Text="";await RefreshAsync();}
    catch(Exception ex){await DisplayAlert("خطا",ex.Message,"باشه");}
  }
