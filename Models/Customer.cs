@@ -1,4 +1,5 @@
 using SQLite;
+using AdvancedShoppingApp.Services;
 namespace AdvancedShoppingApp.Models;
 [Table("Customers")]
 public sealed class Customer
@@ -18,5 +19,5 @@ public sealed class CustomerLedgerEntry
  public decimal Amount { get; set; } // Positive: debt, negative: payment
  public string Description { get; set; } = "";
  public int SaleId { get; set; }
- [Ignore] public string Display => $"{CreatedUtc.ToLocalTime():yyyy/MM/dd HH:mm} | {Description} | {Amount:N0} تومان";
+ [Ignore] public string Display => $"{CreatedUtc.ToLocalTime():yyyy/MM/dd HH:mm} | {Description} | {Money.Format(Amount)}";
 }
