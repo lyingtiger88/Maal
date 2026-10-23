@@ -33,6 +33,8 @@ public sealed class StoreDatabase
             await _db.CreateTableAsync<LocalAccount>();
             await _db.CreateTableAsync<Customer>();
             await _db.CreateTableAsync<CustomerLedgerEntry>();
+            await _db.CreateTableAsync<ProductCategory>();
+            await _db.CreateTableAsync<StockMovement>();
             _initialized = true;
         }
         finally { _initLock.Release(); }
@@ -216,6 +218,53 @@ public sealed class StoreDatabase
         var expected = Convert.FromBase64String(account.PasswordHash);
         var actual = Rfc2898DeriveBytes.Pbkdf2(password, salt, 210000, HashAlgorithmName.SHA256, expected.Length);
         return CryptographicOperations.FixedTimeEquals(expected, actual);
+    }
+
+    public async Task<List<ProductCategory>> GetCategoriesAsync()
+    {
+        await InitializeAsync();
+        return await _db.Table<ProductCategory>().OrderBy(x=>x.Name).ToListAsync();
+    }
+    public async Task AddCategoryAsync(string name)
+    {
+        await InitializeAsync();
+        name=name.Trim();
+        if (name.Length==0) throw new ArgumentException("نام دسته الزامی است.");
+        if (await _db.Table<ProductCategory>().Where(x=>x.Name==name).CountAsync()>0)
+            throw new InvalidOperationException("دسته‌بندی تکراری است.");
+        await _db.InsertAsync(new ProductCategory {Name=name});
+    }
+    public async Task RenameCategoryAsync(int id,string newName)
+    {
+        await InitializeAsync();
+        newName=newName.Trim();
+        if(newName.Length==0) throw new ArgumentException("نام دسته الزامی است.");
+        var cat=await _db.FindAsync<ProductCategory>(id) ?? throw new InvalidOperationException("دسته پیدا نشد.");
+        if(await _db.Table<ProductCategory>().Where(x=>x.Name==newName && x.Id!=id).CountAsync()>0)
+            throw new InvalidOperationException("نام تکراری است.");
+        var oldName=cat.Name;
+        await _db.RunInTransactionAsync(conn=>{
+            cat.Name=newName;conn.Update(cat);
+            foreach(var p in conn.Table<Product>().Where(x=>x.Category==oldName).ToList()) {p.Category=newName;conn.Update(p);}
+        });
+    }
+    public async Task RecordStockMovementAsync(int productId,string type,int quantity,string destination,string notes)
+    {
+        await InitializeAsync();
+        if(quantity<=0) throw new ArgumentException("تعداد باید مثبت باشد.");
+        if(type is not ("Transfer" or "Damage" or "Return" or "Restock")) throw new ArgumentException("نوع عملیات نامعتبر است.");
+        await _db.RunInTransactionAsync(conn=>{
+            var p=conn.Find<Product>(productId) ?? throw new InvalidOperationException("کالا پیدا نشد.");
+            int delta=type is "Return" or "Restock" ? quantity : -quantity;
+            if(delta<0 && p.StockQuantity<quantity) throw new InvalidOperationException("موجودی کالا کافی نیست.");
+            p.StockQuantity+=delta;p.UpdatedAtUtc=DateTime.UtcNow;conn.Update(p);
+            conn.Insert(new StockMovement {ProductId=p.Id,Type=type,Quantity=quantity,Destination=destination.Trim(),Notes=notes.Trim()});
+        });
+    }
+    public async Task<List<StockMovement>> GetStockMovementsAsync(int productId)
+    {
+        await InitializeAsync();
+        return await _db.Table<StockMovement>().Where(x=>x.ProductId==productId).OrderByDescending(x=>x.CreatedUtc).ToListAsync();
     }
 
     public async Task<List<Product>> GetProductsAsync(string? search = null)
