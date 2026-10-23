@@ -24,6 +24,7 @@ public partial class MainPage : ContentPage
         await RefreshDashboardAsync();
         await RefreshCustomersAsync();
         await RefreshSalesCategoriesAsync();
+        UpdateCart();
     }
 
     private async Task RefreshCustomersAsync()
@@ -74,12 +75,12 @@ public partial class MainPage : ContentPage
         {
             var today = DateTime.Today;
             var summary = await _database.GetSummaryAsync(today, today.AddDays(1));
-            TodaySalesLabel.Text = $"{summary.Sales:N0} تومان";
-            TodayProfitLabel.Text = $"{summary.GrossProfit:N0} تومان";
+            TodaySalesLabel.Text = Money.Format(summary.Sales);
+            TodayProfitLabel.Text = Money.Format(summary.GrossProfit);
             TodayInvoicesLabel.Text = ToPersianDigits(summary.InvoiceCount.ToString(CultureInfo.InvariantCulture));
             RecentSalesView.ItemsSource = await _database.GetRecentSalesAsync(50);
             var payments = await _database.GetPaymentSummaryAsync(today, today.AddDays(1));
-            PaymentSummaryLabel.Text = $"دریافتی پوز: {payments.Pos:N0} | نقدی: {payments.Cash:N0} | نسیه: {payments.Credit:N0} | وصول‌شده: {payments.Received:N0} تومان";
+            PaymentSummaryLabel.Text = $"دریافتی پوز: {Money.Format(payments.Pos)} | نقدی: {Money.Format(payments.Cash)} | نسیه: {Money.Format(payments.Credit)} | وصول‌شده: {Money.Format(payments.Received)}";
         }
         catch (Exception ex)
         {
@@ -177,7 +178,7 @@ public partial class MainPage : ContentPage
             await DisplayAlert("موجودی ناکافی", "تمام موجودی این کالا در سبد است یا موجودی انبار صفر است.", "باشه");
             return;
         }
-        var text = await DisplayPromptAsync("افزودن به سبد", $"کالا: {product.Name}\\nقیمت: {product.SellingPrice:N0} تومان\\nموجودی قابل افزودن: {remaining}", "افزودن", "لغو", initialValue: "1", keyboard: Keyboard.Numeric);
+        var text = await DisplayPromptAsync("افزودن به سبد", $"کالا: {product.Name}\\nقیمت: {Money.Format(product.SellingPrice)}\\nموجودی قابل افزودن: {remaining}", "افزودن", "لغو", initialValue: "1", keyboard: Keyboard.Numeric);
         if (text is null) return;
         if (!TryInt(text, out var quantity) || quantity <= 0 || quantity > remaining)
         {
@@ -194,7 +195,7 @@ public partial class MainPage : ContentPage
     {
         CartView.ItemsSource = null;
         CartView.ItemsSource = _cart.ToList();
-        CartTotalLabel.Text = $"{ToPersianDigits(_cart.Sum(x => x.Quantity).ToString())} قلم • {_cart.Sum(x => x.Total):N0} تومان";
+        CartTotalLabel.Text = $"{ToPersianDigits(_cart.Sum(x => x.Quantity).ToString())} قلم • {Money.Format(_cart.Sum(x => x.Total))}";
     }
 
     private void OnRemoveCartClicked(object sender, EventArgs e)
@@ -223,7 +224,7 @@ public partial class MainPage : ContentPage
             return;
         }
         var methodTitle = paymentMethod == "POS" ? "کارت‌خوان" : paymentMethod == "Cash" ? "نقدی" : "نسیه";
-        var confirm = await DisplayAlert("اتمام خرید", $"ثبت {_cart.Sum(x => x.Quantity)} قلم به مبلغ {total:N0} تومان با روش {methodTitle}؟", "ثبت فاکتور", "انصراف");
+        var confirm = await DisplayAlert("اتمام خرید", $"ثبت {_cart.Sum(x => x.Quantity)} قلم به مبلغ {Money.Format(total)} با روش {methodTitle}؟", "ثبت فاکتور", "انصراف");
         if (!confirm) return;
         try
         {
@@ -271,7 +272,7 @@ public partial class MainPage : ContentPage
         {
             var summary = await _database.GetSummaryAsync(from, to);
             var payments = await _database.GetPaymentSummaryAsync(from, to);
-            ReportLabel.Text = $"{title}\nفروش: {summary.Sales:N0} تومان\nبهای تمام‌شده: {summary.Cost:N0} تومان\nسود ناخالص: {summary.GrossProfit:N0} تومان\nتعداد فاکتور: {ToPersianDigits(summary.InvoiceCount.ToString(CultureInfo.InvariantCulture))}\\nپوز: {payments.Pos:N0} تومان\\nنقدی: {payments.Cash:N0} تومان\\nنسیه (طلب فروشگاه): {payments.Credit:N0} تومان\\nمجموع وجه دریافت‌شده: {payments.Received:N0} تومان";
+            ReportLabel.Text = $"{title}\nفروش: {Money.Format(summary.Sales)}\nبهای تمام‌شده: {Money.Format(summary.Cost)}\nسود ناخالص: {Money.Format(summary.GrossProfit)}\nتعداد فاکتور: {ToPersianDigits(summary.InvoiceCount.ToString(CultureInfo.InvariantCulture))}\nپوز: {Money.Format(payments.Pos)}\nنقدی: {Money.Format(payments.Cash)}\nنسیه (طلب فروشگاه): {Money.Format(payments.Credit)}\nمجموع وجه دریافت‌شده: {Money.Format(payments.Received)}";
         }
         catch (Exception ex)
         {
