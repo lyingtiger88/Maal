@@ -86,8 +86,8 @@ public partial class InventoryEntryPage : ContentPage
                 Barcode = barcode,
                 QrCode = qrCode,
                 StockQuantity = stock,
-                UnitCost = cost,
-                SellingPrice = price,
+                UnitCost = Money.ToStored(cost),
+                SellingPrice = Money.ToStored(price),
                 Category = (CategoryPicker.SelectedItem as ProductCategory)?.Name ?? ""
             };
 
