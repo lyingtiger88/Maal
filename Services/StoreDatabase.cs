@@ -31,6 +31,8 @@ public sealed class StoreDatabase
             await _db.CreateTableAsync<SaleItem>();
             await _db.CreateTableAsync<AppSetting>();
             await _db.CreateTableAsync<LocalAccount>();
+            await _db.CreateTableAsync<Customer>();
+            await _db.CreateTableAsync<CustomerLedgerEntry>();
             _initialized = true;
         }
         finally { _initLock.Release(); }
@@ -294,10 +296,11 @@ public sealed class StoreDatabase
         return sale;
     }
 
-    public async Task<Sale> CompleteCartAsync(IReadOnlyList<CartLine> lines, string paymentMethod = "POS")
+    public async Task<Sale> CompleteCartAsync(IReadOnlyList<CartLine> lines, string paymentMethod = "POS", int? customerId = null)
     {
         await InitializeAsync();
         if (lines.Count == 0) throw new InvalidOperationException("سبد خرید خالی است.");
+        if (paymentMethod == "Credit" && customerId is null) throw new InvalidOperationException("برای فروش نسیه، مشتری انتخاب کنید.");
         if (paymentMethod is not ("POS" or "Cash" or "Credit")) throw new ArgumentException("روش پرداخت نامعتبر است.", nameof(paymentMethod));
         if (lines.Any(x => x.Quantity <= 0 || x.UnitPrice < 0))
             throw new InvalidOperationException("تعداد یا قیمت نامعتبر است.");
@@ -332,6 +335,11 @@ public sealed class StoreDatabase
             sale.TotalAmount = items.Sum(i => i.LineTotal);
             sale.TotalCost = items.Sum(i => i.UnitCostAtSale * i.Quantity);
             conn.Insert(sale);
+            if (paymentMethod == "Credit")
+            {
+                if (conn.Find<Customer>(customerId!.Value) is null) throw new InvalidOperationException("مشتری یافت نشد.");
+                conn.Insert(new CustomerLedgerEntry {CustomerId=customerId.Value,Amount=sale.TotalAmount,Description="فروش نسیه - " + sale.InvoiceNumber,SaleId=sale.Id});
+            }
             foreach (var item in items)
             {
                 item.SaleId = sale.Id;
@@ -341,6 +349,37 @@ public sealed class StoreDatabase
         return sale;
     }
 
+    public async Task<int> SaveCustomerAsync(Customer customer)
+    {
+        await InitializeAsync();
+        if (string.IsNullOrWhiteSpace(customer.Name)) throw new ArgumentException("نام مشتری الزامی است.");
+        return customer.Id==0 ? await _db.InsertAsync(customer) : await _db.UpdateAsync(customer);
+    }
+    public async Task<List<Customer>> GetCustomersAsync()
+    {
+        await InitializeAsync();
+        return await _db.Table<Customer>().OrderBy(c=>c.Name).ToListAsync();
+    }
+    public async Task<List<CustomerLedgerEntry>> GetCustomerLedgerAsync(int customerId)
+    {
+        await InitializeAsync();
+        return await _db.Table<CustomerLedgerEntry>().Where(x=>x.CustomerId==customerId).ToListAsync();
+    }
+    public async Task AddCustomerLedgerEntryAsync(int customerId, decimal amount, string description)
+    {
+        await InitializeAsync();
+        if (amount==0) throw new ArgumentException("مبلغ نباید صفر باشد.");
+        if (await _db.FindAsync<Customer>(customerId) is null) throw new InvalidOperationException("مشتری یافت نشد.");
+        await _db.InsertAsync(new CustomerLedgerEntry {CustomerId=customerId,Amount=amount,Description=description.Trim()});
+    }
+    public async Task<List<(Customer Customer, decimal Balance)>> GetDebtorBalancesAsync()
+    {
+        await InitializeAsync();
+        var clients=await GetCustomersAsync();
+        var entries=await _db.Table<CustomerLedgerEntry>().ToListAsync();
+        return clients.Select(c=>(Customer:c,Balance:entries.Where(x=>x.CustomerId==c.Id).Sum(x=>x.Amount)))
+            .Where(x=>x.Balance>0).OrderByDescending(x=>x.Balance).ToList();
+    }
     public async Task<List<SaleItem>> GetSaleItemsAsync(int saleId)
     {
         await InitializeAsync();
