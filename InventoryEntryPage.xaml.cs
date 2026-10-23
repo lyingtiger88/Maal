@@ -8,10 +8,17 @@ namespace AdvancedShoppingApp;
 public partial class InventoryEntryPage : ContentPage
 {
     private readonly StoreDatabase _database;
+    private Product? _selectedProduct;
+    private List<Product> _inventory = new();
     public InventoryEntryPage(StoreDatabase database)
     {
         InitializeComponent();
         _database = database;
+    }
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        await RefreshInventoryAsync();
     }
     private async Task<string?> ScanAsync(bool numericOnly)
     {
@@ -80,7 +87,8 @@ public partial class InventoryEntryPage : ContentPage
                 QrCode = qrCode,
                 StockQuantity = stock,
                 UnitCost = cost,
-                SellingPrice = price
+                SellingPrice = price,
+                Category = (CategoryPicker.SelectedItem as ProductCategory)?.Name ?? ""
             };
 
             await _database.SaveProductAsync(product);
@@ -91,6 +99,7 @@ public partial class InventoryEntryPage : ContentPage
             StockEntry.Text = string.Empty;
             CostEntry.Text = string.Empty;
             PriceEntry.Text = string.Empty;
+            await RefreshInventoryAsync();
             await DisplayAlert("ثبت شد", "کالا با موفقیت ذخیره شد.", "باشه");
         }
         catch (Exception ex)
@@ -99,6 +108,89 @@ public partial class InventoryEntryPage : ContentPage
         }
     }
 
+
+
+    private void ShowPanel(string panel)
+    {
+        ProductForm.IsVisible = panel=="form";
+        InventoryPanel.IsVisible = panel=="stock";
+        CategoriesPanel.IsVisible = panel=="categories";
+    }
+    private void OnShowForm(object sender,EventArgs e)=>ShowPanel("form");
+    private void OnShowInventory(object sender,EventArgs e)=>ShowPanel("stock");
+    private void OnShowCategories(object sender,EventArgs e)=>ShowPanel("categories");
+    private async Task RefreshInventoryAsync()
+    {
+        _inventory=await _database.GetProductsAsync();
+        var categories=await _database.GetCategoriesAsync();
+        CategoryPicker.ItemsSource=null; CategoryPicker.ItemDisplayBinding=new Binding("Name"); CategoryPicker.ItemsSource=categories;
+        EditCategoryPicker.ItemsSource=null;EditCategoryPicker.ItemDisplayBinding=new Binding("Name");EditCategoryPicker.ItemsSource=categories;
+        var oldFilter=InventoryCategoryFilter.SelectedItem?.ToString();
+        InventoryCategoryFilter.ItemsSource=null;
+        InventoryCategoryFilter.ItemsSource=new List<string>{"همه دسته‌ها"}.Concat(categories.Select(x=>x.Name)).ToList();
+        InventoryCategoryFilter.SelectedItem=InventoryCategoryFilter.ItemsSource.Cast<string>().FirstOrDefault(x=>x==oldFilter) ?? "همه دسته‌ها";
+        FilterInventory();
+    }
+    private void FilterInventory()
+    {
+        var term=InventorySearch.Text?.Trim()??"";
+        var category=InventoryCategoryFilter.SelectedItem?.ToString();
+        InventoryList.ItemsSource=_inventory.Where(p=>
+            (category is null or "همه دسته‌ها" || p.Category==category) &&
+            (term.Length==0 || p.Name.Contains(term,StringComparison.OrdinalIgnoreCase) ||
+             p.Sku.Contains(term,StringComparison.OrdinalIgnoreCase) ||
+             p.Barcode.Contains(term,StringComparison.OrdinalIgnoreCase))).ToList();
+    }
+    private void OnInventorySearchChanged(object sender,TextChangedEventArgs e)=>FilterInventory();
+    private void OnInventoryCategoryChanged(object sender,EventArgs e)=>FilterInventory();
+    private async void OnInventorySelectionChanged(object sender,SelectionChangedEventArgs e)
+    {
+        _selectedProduct=e.CurrentSelection.FirstOrDefault() as Product;
+        SelectedStockLabel.Text=_selectedProduct is null ? "کالا انتخاب نشده" :
+            $"{_selectedProduct.Name} | موجودی: {_selectedProduct.StockQuantity}";
+        await LoadMovementsAsync();
+    }
+    private async Task LoadMovementsAsync()
+    {
+        MovementHistory.Children.Clear();
+        if(_selectedProduct is null)return;
+        foreach(var m in await _database.GetStockMovementsAsync(_selectedProduct.Id))
+            MovementHistory.Children.Add(new Label{
+                Text=$"{m.CreatedUtc.ToLocalTime():yyyy/MM/dd HH:mm} | {m.Type} | {m.Quantity} | {m.Destination} | {m.Notes}",
+                TextColor=Color.FromArgb("#425466")});
+    }
+    private async Task RecordAsync(string type)
+    {
+        if(_selectedProduct is null){await DisplayAlert("کالا","یک کالا انتخاب کنید.","باشه");return;}
+        if(!TryInt(MovementQuantity.Text,out var quantity)||quantity<=0)
+        {await DisplayAlert("تعداد","تعداد معتبر وارد کنید.","باشه");return;}
+        var destination=MovementDestination.Text?.Trim()??"";
+        if(type=="Transfer"&&destination.Length==0)
+        {await DisplayAlert("مقصد","مقصد انتقال را وارد کنید.","باشه");return;}
+        try{
+            await _database.RecordStockMovementAsync(_selectedProduct.Id,type,quantity,destination,MovementNotes.Text??"");
+            var productId=_selectedProduct.Id;
+            MovementQuantity.Text=MovementDestination.Text=MovementNotes.Text="";
+            await RefreshInventoryAsync();
+            _selectedProduct=_inventory.FirstOrDefault(x=>x.Id==productId);
+            SelectedStockLabel.Text=_selectedProduct is null?"":$"{_selectedProduct.Name} | موجودی: {_selectedProduct.StockQuantity}";
+            await LoadMovementsAsync();
+        }catch(Exception ex){await DisplayAlert("خطای ثبت عملیات",ex.Message,"باشه");}
+    }
+    private async void OnTransferClicked(object sender,EventArgs e)=>await RecordAsync("Transfer");
+    private async void OnDamageClicked(object sender,EventArgs e)=>await RecordAsync("Damage");
+    private async void OnReturnClicked(object sender,EventArgs e)=>await RecordAsync("Return");
+    private async void OnAddCategoryClicked(object sender,EventArgs e)
+    {
+        try{await _database.AddCategoryAsync(CategoryNameEntry.Text??"");CategoryNameEntry.Text="";await RefreshInventoryAsync();}
+        catch(Exception ex){await DisplayAlert("دسته‌بندی",ex.Message,"باشه");}
+    }
+    private async void OnRenameCategoryClicked(object sender,EventArgs e)
+    {
+        if(EditCategoryPicker.SelectedItem is not ProductCategory category){await DisplayAlert("دسته‌بندی","یک دسته انتخاب کنید.","باشه");return;}
+        try{await _database.RenameCategoryAsync(category.Id,RenameCategoryEntry.Text??"");RenameCategoryEntry.Text="";await RefreshInventoryAsync();}
+        catch(Exception ex){await DisplayAlert("دسته‌بندی",ex.Message,"باشه");}
+    }
 
     private static string NormalizeDigits(string? value)
     {
