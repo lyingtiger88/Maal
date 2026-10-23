@@ -35,8 +35,6 @@
                 </VerticalStackLayout>
             </Border>
 
-            <Button Text="تنظیمات" Clicked="OnSettingsClicked" BackgroundColor="#2457C5" TextColor="White" />
-            <Button Text="پشتیبان‌گیری / بازیابی اطلاعات" Clicked="OnBackupPageClicked" BackgroundColor="#334155" TextColor="White" />
             <Label Text="فروش کالا" FontSize="21" FontAttributes="Bold" TextColor="#172B4D" />
             <Label Text="بارکد را اسکن کنید یا نام و کد کالا را به صورت دستی جستجو کنید." TextColor="#65758B" FontSize="13" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -52,7 +50,7 @@
                             <Label Text="＋" FontSize="22" TextColor="#087F70" />
                         </Border>
                         <Label Text="ثبت کالای جدید" FontSize="14" FontAttributes="Bold" TextColor="#172B4D" />
-                        <Label Text="افزودن به انبار" FontSize="11" TextColor="#65758B" />
+                        <Label Text="از سربرگ ثبت ورودی کالا" FontSize="11" TextColor="#65758B" />
                         <Button Text="ثبت کالا" Clicked="OnOpenInventoryClicked" BackgroundColor="#087F70" TextColor="White" FontSize="12" Padding="10,8" />
                     </VerticalStackLayout>
                 </Border>
