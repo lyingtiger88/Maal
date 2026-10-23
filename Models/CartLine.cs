@@ -1,3 +1,4 @@
+using AdvancedShoppingApp.Services;
 namespace AdvancedShoppingApp.Models;
 
 public sealed class CartLine
@@ -7,5 +8,5 @@ public sealed class CartLine
     public int Quantity { get; set; }
     public decimal UnitPrice { get; set; }
     public decimal Total => Quantity * UnitPrice;
-    public string Description => $"{Name}  × {Quantity}  = {Total:N0} تومان";
+    public string Description => $"{Name} × {Quantity} = {Money.Format(Total)}";
 }
