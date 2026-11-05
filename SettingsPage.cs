@@ -88,7 +88,7 @@ public sealed class SettingsPage : ContentPage
             }
             catch (Exception ex) { await DisplayAlert("دسته‌بندی",ex.Message,"باشه"); }
         };
-        _ = ReloadCategoriesAsync();
+        Appearing += async (_,_) => await ReloadCategoriesAsync();
         Content = new ScrollView { Content = new VerticalStackLayout
         {
             Padding = new Thickness(20), Spacing = 15,
