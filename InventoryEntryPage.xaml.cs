@@ -19,7 +19,6 @@ public partial class InventoryEntryPage : ContentPage
     {
         base.OnAppearing();
         await RefreshInventoryAsync();
-        LowStockThresholdEntry.Text=await _database.GetSettingAsync("inventory.lowStockThreshold")??"5";
     }
     private async Task<string?> ScanAsync(bool numericOnly)
     {
@@ -115,11 +114,9 @@ public partial class InventoryEntryPage : ContentPage
     {
         ProductForm.IsVisible = panel=="form";
         InventoryPanel.IsVisible = panel=="stock";
-        InventorySettingsPanel.IsVisible = panel=="settings";
     }
     private void OnShowForm(object sender,EventArgs e)=>ShowPanel("form");
     private void OnShowInventory(object sender,EventArgs e)=>ShowPanel("stock");
-    private void OnShowSettings(object sender,EventArgs e)=>ShowPanel("settings");
     private async Task RefreshInventoryAsync()
     {
         _inventory=await _database.GetProductsAsync();
@@ -180,17 +177,6 @@ public partial class InventoryEntryPage : ContentPage
     private async void OnTransferClicked(object sender,EventArgs e)=>await RecordAsync("Transfer");
     private async void OnDamageClicked(object sender,EventArgs e)=>await RecordAsync("Damage");
     private async void OnReturnClicked(object sender,EventArgs e)=>await RecordAsync("Return");
-    private async void OnSaveInventorySettingsClicked(object sender, EventArgs e)
-    {
-        if(!TryInt(LowStockThresholdEntry.Text,out var threshold)||threshold<0)
-        {
-            await DisplayAlert("موجودی","حداقل موجودی باید یک عدد صحیح و غیرمنفی باشد.","باشه");
-            return;
-        }
-        await _database.SetSettingAsync("inventory.lowStockThreshold",threshold.ToString(CultureInfo.InvariantCulture));
-        await DisplayAlert("ذخیره شد","تنظیمات موجودی ذخیره شد.","باشه");
-    }
-
     private static string NormalizeDigits(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return string.Empty;
