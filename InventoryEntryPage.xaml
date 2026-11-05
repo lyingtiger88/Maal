@@ -14,7 +14,8 @@
                 <VerticalStackLayout Spacing="11">
                     <Label Text="ثبت کالای جدید" FontSize="19" FontAttributes="Bold" TextColor="#172B4D" />
                     <Entry x:Name="NameEntry" Placeholder="نام کالا *" />
-                    <Picker x:Name="CategoryPicker" Title="دسته‌بندی کالا (اختیاری)" />
+                    <Picker x:Name="CategoryPicker" Title="دسته‌بندی کالا" />
+                    <Label x:Name="CategorySuggestionLabel" Text="با وارد کردن نام کالا، دسته پیشنهادی نمایش داده می‌شود." FontSize="12" TextColor="#087F70" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <Entry x:Name="SkuEntry" Grid.Column="0" Placeholder="کد داخلی" />
                         <Entry x:Name="BarcodeEntry" Grid.Column="1" Placeholder="بارکد" />
