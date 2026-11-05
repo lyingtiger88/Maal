@@ -14,6 +14,7 @@ public partial class InventoryEntryPage : ContentPage
     {
         InitializeComponent();
         _database = database;
+        NameEntry.TextChanged += OnProductNameChanged;
     }
     protected override async void OnAppearing()
     {
@@ -93,6 +94,8 @@ public partial class InventoryEntryPage : ContentPage
 
             await _database.SaveProductAsync(product);
             NameEntry.Text = string.Empty;
+            CategoryPicker.SelectedItem = null;
+            CategorySuggestionLabel.Text = "با وارد کردن نام کالا، دسته پیشنهادی نمایش داده می‌شود.";
             SkuEntry.Text = string.Empty;
             BarcodeEntry.Text = string.Empty;
             QrEntry.Text = string.Empty;
@@ -117,6 +120,22 @@ public partial class InventoryEntryPage : ContentPage
     }
     private void OnShowForm(object sender,EventArgs e)=>ShowPanel("form");
     private void OnShowInventory(object sender,EventArgs e)=>ShowPanel("stock");
+    private void OnProductNameChanged(object? sender, TextChangedEventArgs e)
+    {
+        var suggestion=ProductCategorySuggester.Suggest(e.NewTextValue);
+        if(string.IsNullOrWhiteSpace(suggestion))
+        {
+            CategorySuggestionLabel.Text="دسته‌بندی پیشنهادی: موردی شناسایی نشد؛ می‌توانید دستی انتخاب کنید.";
+            return;
+        }
+        CategorySuggestionLabel.Text=$"دسته‌بندی پیشنهادی: {suggestion}";
+        if(CategoryPicker.ItemsSource is IEnumerable<ProductCategory> categories)
+        {
+            var match=categories.FirstOrDefault(x=>string.Equals(x.Name,suggestion,StringComparison.OrdinalIgnoreCase));
+            if(match is not null) CategoryPicker.SelectedItem=match;
+        }
+    }
+
     private async Task RefreshInventoryAsync()
     {
         _inventory=await _database.GetProductsAsync();
