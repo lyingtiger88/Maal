@@ -1,0 +1,474 @@
+using AdvancedShoppingApp.Models;
+using SQLite;
+using System.Security.Cryptography;
+using System.IO.Compression;
+
+namespace AdvancedShoppingApp.Services;
+
+public sealed class StoreDatabase
+{
+    private SQLiteAsyncConnection _db;
+    private readonly string _dbPath;
+    private readonly SemaphoreSlim _backupLock = new(1, 1);
+    private readonly SemaphoreSlim _initLock = new(1, 1);
+    private bool _initialized;
+
+    public StoreDatabase()
+    {
+        _dbPath = Path.Combine(FileSystem.AppDataDirectory, "advancedshoppingapp.db3");
+        _db = new SQLiteAsyncConnection(_dbPath);
+    }
+
+    public async Task InitializeAsync()
+    {
+        if (_initialized) return;
+        await _initLock.WaitAsync();
+        try
+        {
+            if (_initialized) return;
+            await _db.CreateTableAsync<Product>();
+            await _db.CreateTableAsync<Sale>();
+            await _db.CreateTableAsync<SaleItem>();
+            await _db.CreateTableAsync<AppSetting>();
+            await _db.CreateTableAsync<LocalAccount>();
+            await _db.CreateTableAsync<Customer>();
+            await _db.CreateTableAsync<CustomerLedgerEntry>();
+            await _db.CreateTableAsync<ProductCategory>();
+            await _db.CreateTableAsync<StockMovement>();
+            foreach (var categoryName in new[] { "کنسروها", "حبوبات", "لبنیات", "نوشیدنی‌ها", "تنقلات", "مواد شوینده", "برنج و غلات", "روغن و چاشنی", "مواد پروتئینی", "بهداشت شخصی" })
+            {
+                if (await _db.Table<ProductCategory>().Where(x => x.Name == categoryName).CountAsync() == 0)
+                    await _db.InsertAsync(new ProductCategory { Name = categoryName });
+            }
+            _initialized = true;
+        }
+        finally { _initLock.Release(); }
+    }
+
+    private static void ValidateBackup(string file)
+    {
+        using var conn = new SQLiteConnection(file, SQLiteOpenFlags.ReadOnly);
+        var integrity = conn.ExecuteScalar<string>("PRAGMA integrity_check");
+        if (!string.Equals(integrity, "ok", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("فایل دیتابیس آسیب دیده است: " + integrity);
+        var tables = conn.Query<TableNameRow>("SELECT name FROM sqlite_master WHERE type='table'");
+        foreach (var name in new[] { "Products", "Sales", "SaleItems" })
+            if (!tables.Any(x => string.Equals(x.name, name, StringComparison.Ordinal)))
+                throw new InvalidDataException("جدول مورد نیاز پیدا نشد: " + name);
+        // These queries also verify the tables can be read.
+        conn.ExecuteScalar<int>("SELECT COUNT(*) FROM Products");
+        conn.ExecuteScalar<int>("SELECT COUNT(*) FROM Sales");
+        conn.ExecuteScalar<int>("SELECT COUNT(*) FROM SaleItems");
+    }
+
+    private sealed class TableNameRow { public string name { get; set; } = ""; }
+
+    public async Task<string> CreateBackupAsync()
+    {
+        await InitializeAsync();
+        await _backupLock.WaitAsync();
+        try
+        {
+            var folder = Path.Combine(FileSystem.AppDataDirectory, "Backups");
+            Directory.CreateDirectory(folder);
+            var file = Path.Combine(folder, "AdvancedShoppingApp-" +
+                DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..6] + ".db3");
+            // VACUUM INTO creates a consistent SQLite snapshot even in WAL mode.
+            // SQLite cannot bind the path parameter in VACUUM INTO, so escape single quotes.
+            await _db.ExecuteAsync("VACUUM INTO '" + file.Replace("'", "''") + "'");
+            ValidateBackup(file);
+            return file;
+        }
+        finally { _backupLock.Release(); }
+    }
+
+    public async Task RestoreBackupAsync(string sourceFile)
+    {
+        if (!File.Exists(sourceFile)) throw new FileNotFoundException("فایل پشتیبان یافت نشد.");
+        await _backupLock.WaitAsync();
+        try
+        {
+            var staged = _dbPath + ".incoming";
+            var safety = _dbPath + ".before-restore";
+            File.Copy(sourceFile, staged, true);
+            try { ValidateBackup(staged); }
+            catch { File.Delete(staged); throw; }
+
+            await _db.CloseAsync();
+            try
+            {
+                // Preserve the current DB until the replacement has been validated.
+                if (File.Exists(safety)) File.Delete(safety);
+                if (File.Exists(_dbPath)) File.Move(_dbPath, safety);
+                File.Move(staged, _dbPath);
+                // Clean stale WAL/SHM files only after the database has been closed.
+                foreach (var suffix in new[] { "-wal", "-shm" })
+                {
+                    var sidecar = _dbPath + suffix;
+                    if (File.Exists(sidecar)) File.Delete(sidecar);
+                }
+                ValidateBackup(_dbPath);
+                _db = new SQLiteAsyncConnection(_dbPath);
+                _initialized = false;
+                await InitializeAsync();
+            }
+            catch
+            {
+                if (File.Exists(safety))
+                {
+                    if (File.Exists(_dbPath)) File.Delete(_dbPath);
+                    File.Move(safety, _dbPath);
+                }
+                _db = new SQLiteAsyncConnection(_dbPath);
+                _initialized = false;
+                throw;
+            }
+            finally { if (File.Exists(staged)) File.Delete(staged); }
+        }
+        finally { _backupLock.Release(); }
+    }
+
+    public async Task<string> CreateFullBackupAsync()
+    {
+        var dbSnapshot = await CreateBackupAsync();
+        var folder = Path.Combine(FileSystem.AppDataDirectory, "Backups");
+        var archive = Path.Combine(folder, "AdvancedShoppingApp-Full-" +
+            DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..6] + ".zip");
+        using (var zip = ZipFile.Open(archive, ZipArchiveMode.Create))
+        {
+            zip.CreateEntryFromFile(dbSnapshot, "database/advancedshoppingapp.db3", CompressionLevel.Optimal);
+            var invoices = Path.Combine(FileSystem.AppDataDirectory, "Invoices");
+            if (Directory.Exists(invoices))
+                foreach (var file in Directory.GetFiles(invoices, "*", SearchOption.TopDirectoryOnly))
+                    zip.CreateEntryFromFile(file, "invoices/" + Path.GetFileName(file), CompressionLevel.Optimal);
+        }
+        return archive;
+    }
+
+    public async Task RestoreFullBackupAsync(string source)
+    {
+        if (!source.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+        {
+            await RestoreBackupAsync(source);
+            return;
+        }
+        var work = Path.Combine(FileSystem.CacheDirectory, "restore-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(work);
+        try
+        {
+            using var zip = ZipFile.OpenRead(source);
+            var entry = zip.GetEntry("database/advancedshoppingapp.db3")
+                ?? throw new InvalidDataException("دیتابیس در فایل پشتیبان وجود ندارد.");
+            var staged = Path.Combine(work, "database.db3");
+            entry.ExtractToFile(staged);
+            ValidateBackup(staged);
+            await RestoreBackupAsync(staged);
+            var invoices = Path.Combine(FileSystem.AppDataDirectory, "Invoices");
+            Directory.CreateDirectory(invoices);
+            foreach (var item in zip.Entries)
+            {
+                if (!item.FullName.StartsWith("invoices/", StringComparison.Ordinal) || string.IsNullOrEmpty(item.Name)) continue;
+                if (item.Name != Path.GetFileName(item.FullName)) continue;
+                var target = Path.Combine(invoices, item.Name);
+                item.ExtractToFile(target, true);
+            }
+        }
+        finally { Directory.Delete(work, true); }
+    }
+
+    public async Task<string?> GetSettingAsync(string key)
+    {
+        await InitializeAsync();
+        return (await _db.Table<AppSetting>().Where(s => s.Key == key).FirstOrDefaultAsync())?.Value;
+    }
+
+    public async Task SetSettingAsync(string key, string value)
+    {
+        await InitializeAsync();
+        await _db.InsertOrReplaceAsync(new AppSetting { Key = key, Value = value });
+    }
+
+    public async Task<bool> HasAccountAsync()
+    {
+        await InitializeAsync();
+        return await _db.Table<LocalAccount>().CountAsync() > 0;
+    }
+
+    public async Task CreateLocalAccountAsync(string username, string displayName, string password)
+    {
+        await InitializeAsync();
+        username = username.Trim().ToLowerInvariant();
+        if (username.Length < 3 || password.Length < 8)
+            throw new ArgumentException("نام کاربری حداقل ۳ و رمز عبور حداقل ۸ کاراکتر باشد.");
+        if (await _db.Table<LocalAccount>().Where(a => a.Username == username).CountAsync() > 0)
+            throw new InvalidOperationException("این نام کاربری قبلاً ثبت شده است.");
+        var salt = RandomNumberGenerator.GetBytes(16);
+        var hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, 210000, HashAlgorithmName.SHA256, 32);
+        await _db.InsertAsync(new LocalAccount
+        {
+            Username = username, DisplayName = displayName.Trim(),
+            PasswordSalt = Convert.ToBase64String(salt),
+            PasswordHash = Convert.ToBase64String(hash)
+        });
+        await SetSettingAsync("startup.mode", "account");
+    }
+
+    public async Task<bool> VerifyAccountAsync(string username, string password)
+    {
+        await InitializeAsync();
+        var name = username.Trim().ToLowerInvariant();
+        var account = await _db.Table<LocalAccount>().Where(a => a.Username == name).FirstOrDefaultAsync();
+        if (account is null) return false;
+        var salt = Convert.FromBase64String(account.PasswordSalt);
+        var expected = Convert.FromBase64String(account.PasswordHash);
+        var actual = Rfc2898DeriveBytes.Pbkdf2(password, salt, 210000, HashAlgorithmName.SHA256, expected.Length);
+        return CryptographicOperations.FixedTimeEquals(expected, actual);
+    }
+
+    public async Task<List<ProductCategory>> GetCategoriesAsync()
+    {
+        await InitializeAsync();
+        return await _db.Table<ProductCategory>().OrderBy(x=>x.Name).ToListAsync();
+    }
+    public async Task AddCategoryAsync(string name)
+    {
+        await InitializeAsync();
+        name=name.Trim();
+        if (name.Length==0) throw new ArgumentException("نام دسته الزامی است.");
+        if (await _db.Table<ProductCategory>().Where(x=>x.Name==name).CountAsync()>0)
+            throw new InvalidOperationException("دسته‌بندی تکراری است.");
+        await _db.InsertAsync(new ProductCategory {Name=name});
+    }
+    public async Task RenameCategoryAsync(int id,string newName)
+    {
+        await InitializeAsync();
+        newName=newName.Trim();
+        if(newName.Length==0) throw new ArgumentException("نام دسته الزامی است.");
+        var cat=await _db.FindAsync<ProductCategory>(id) ?? throw new InvalidOperationException("دسته پیدا نشد.");
+        if(await _db.Table<ProductCategory>().Where(x=>x.Name==newName && x.Id!=id).CountAsync()>0)
+            throw new InvalidOperationException("نام تکراری است.");
+        var oldName=cat.Name;
+        await _db.RunInTransactionAsync(conn=>{
+            cat.Name=newName;conn.Update(cat);
+            foreach(var p in conn.Table<Product>().Where(x=>x.Category==oldName).ToList()) {p.Category=newName;conn.Update(p);}
+        });
+    }
+    public async Task RecordStockMovementAsync(int productId,string type,int quantity,string destination,string notes)
+    {
+        await InitializeAsync();
+        if(quantity<=0) throw new ArgumentException("تعداد باید مثبت باشد.");
+        if(type is not ("Transfer" or "Damage" or "Return" or "Restock")) throw new ArgumentException("نوع عملیات نامعتبر است.");
+        await _db.RunInTransactionAsync(conn=>{
+            var p=conn.Find<Product>(productId) ?? throw new InvalidOperationException("کالا پیدا نشد.");
+            int delta=type is "Return" or "Restock" ? quantity : -quantity;
+            if(delta<0 && p.StockQuantity<quantity) throw new InvalidOperationException("موجودی کالا کافی نیست.");
+            p.StockQuantity+=delta;p.UpdatedAtUtc=DateTime.UtcNow;conn.Update(p);
+            conn.Insert(new StockMovement {ProductId=p.Id,Type=type,Quantity=quantity,Destination=destination.Trim(),Notes=notes.Trim()});
+        });
+    }
+    public async Task<List<StockMovement>> GetStockMovementsAsync(int productId)
+    {
+        await InitializeAsync();
+        return await _db.Table<StockMovement>().Where(x=>x.ProductId==productId).OrderByDescending(x=>x.CreatedUtc).ToListAsync();
+    }
+
+    public async Task<List<Product>> GetProductsAsync(string? search = null)
+    {
+        await InitializeAsync();
+        var products = await _db.Table<Product>().OrderBy(p => p.Name).ToListAsync();
+        if (string.IsNullOrWhiteSpace(search)) return products;
+        var term = search.Trim();
+        return products.Where(p =>
+            p.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            p.Sku.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            p.Barcode.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            p.QrCode.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    public async Task<int> SaveProductAsync(Product product)
+    {
+        await InitializeAsync();
+        product.UpdatedAtUtc = DateTime.UtcNow;
+        if (product.Id == 0)
+        {
+            product.CreatedAtUtc = DateTime.UtcNow;
+            return await _db.InsertAsync(product);
+        }
+        return await _db.UpdateAsync(product);
+    }
+
+    public async Task<Product?> FindProductAsync(string code)
+    {
+        var matches = await GetProductsAsync(code);
+        return matches.FirstOrDefault(p =>
+            string.Equals(p.Barcode, code, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(p.QrCode, code, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(p.Sku, code, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public async Task<Sale> CompleteSaleAsync(Product product, int quantity, decimal? finalUnitPrice = null,
+        decimal discount = 0, string paymentMethod = "Cash")
+    {
+        await InitializeAsync();
+        if (quantity <= 0) throw new ArgumentOutOfRangeException(nameof(quantity), "Quantity must be positive.");
+        if (product.StockQuantity < quantity) throw new InvalidOperationException("Insufficient stock.");
+        if (discount < 0) throw new ArgumentOutOfRangeException(nameof(discount));
+        var price = finalUnitPrice ?? product.SellingPrice;
+        if (price < 0) throw new ArgumentOutOfRangeException(nameof(finalUnitPrice));
+
+        var sale = new Sale
+        {
+            InvoiceNumber = $"INV-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}",
+            SoldAtUtc = DateTime.UtcNow,
+            TotalAmount = price * quantity - discount,
+            TotalCost = product.UnitCost * quantity,
+            DiscountAmount = discount,
+            PaymentMethod = paymentMethod
+        };
+        if (sale.TotalAmount < 0) throw new InvalidOperationException("Discount cannot exceed the line total.");
+
+        await _db.RunInTransactionAsync(conn =>
+        {
+            var current = conn.Find<Product>(product.Id);
+            if (current is null || current.StockQuantity < quantity)
+                throw new InvalidOperationException("Stock changed or is insufficient. Refresh and try again.");
+            current.StockQuantity -= quantity;
+            current.UpdatedAtUtc = DateTime.UtcNow;
+            conn.Update(current);
+            conn.Insert(sale);
+            conn.Insert(new SaleItem
+            {
+                SaleId = sale.Id,
+                ProductId = current.Id,
+                ProductName = current.Name,
+                Quantity = quantity,
+                UnitCostAtSale = current.UnitCost,
+                UnitPriceAtSale = price,
+                LineDiscount = discount
+            });
+        });
+        return sale;
+    }
+
+    public async Task<Sale> CompleteCartAsync(IReadOnlyList<CartLine> lines, string paymentMethod = "POS", int? customerId = null)
+    {
+        await InitializeAsync();
+        if (lines.Count == 0) throw new InvalidOperationException("سبد خرید خالی است.");
+        if (paymentMethod == "Credit" && customerId is null) throw new InvalidOperationException("برای فروش نسیه، مشتری انتخاب کنید.");
+        if (paymentMethod is not ("POS" or "Cash" or "Credit")) throw new ArgumentException("روش پرداخت نامعتبر است.", nameof(paymentMethod));
+        if (lines.Any(x => x.Quantity <= 0 || x.UnitPrice < 0))
+            throw new InvalidOperationException("تعداد یا قیمت نامعتبر است.");
+        if (lines.GroupBy(x => x.ProductId).Any(g => g.Count() > 1))
+            throw new InvalidOperationException("کالای تکراری در سبد خرید.");
+        var sale = new Sale
+        {
+            InvoiceNumber = $"INV-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}",
+            SoldAtUtc = DateTime.UtcNow,
+            PaymentMethod = paymentMethod
+        };
+        await _db.RunInTransactionAsync(conn =>
+        {
+            var items = new List<SaleItem>();
+            foreach (var line in lines)
+            {
+                var product = conn.Find<Product>(line.ProductId);
+                if (product is null || product.StockQuantity < line.Quantity)
+                    throw new InvalidOperationException($"موجودی کالا کافی نیست: {line.Name}");
+                items.Add(new SaleItem
+                {
+                    ProductId = product.Id,
+                    ProductName = product.Name,
+                    Quantity = line.Quantity,
+                    UnitCostAtSale = product.UnitCost,
+                    UnitPriceAtSale = line.UnitPrice
+                });
+                product.StockQuantity -= line.Quantity;
+                product.UpdatedAtUtc = DateTime.UtcNow;
+                conn.Update(product);
+            }
+            sale.TotalAmount = items.Sum(i => i.LineTotal);
+            sale.TotalCost = items.Sum(i => i.UnitCostAtSale * i.Quantity);
+            conn.Insert(sale);
+            if (paymentMethod == "Credit")
+            {
+                if (conn.Find<Customer>(customerId!.Value) is null) throw new InvalidOperationException("مشتری یافت نشد.");
+                conn.Insert(new CustomerLedgerEntry {CustomerId=customerId.Value,Amount=sale.TotalAmount,Description="فروش نسیه - " + sale.InvoiceNumber,SaleId=sale.Id});
+            }
+            foreach (var item in items)
+            {
+                item.SaleId = sale.Id;
+                conn.Insert(item);
+            }
+        });
+        return sale;
+    }
+
+    public async Task<int> SaveCustomerAsync(Customer customer)
+    {
+        await InitializeAsync();
+        if (string.IsNullOrWhiteSpace(customer.Name)) throw new ArgumentException("نام مشتری الزامی است.");
+        return customer.Id==0 ? await _db.InsertAsync(customer) : await _db.UpdateAsync(customer);
+    }
+    public async Task<List<Customer>> GetCustomersAsync()
+    {
+        await InitializeAsync();
+        return await _db.Table<Customer>().OrderBy(c=>c.Name).ToListAsync();
+    }
+    public async Task<List<CustomerLedgerEntry>> GetCustomerLedgerAsync(int customerId)
+    {
+        await InitializeAsync();
+        return await _db.Table<CustomerLedgerEntry>().Where(x=>x.CustomerId==customerId).ToListAsync();
+    }
+    public async Task AddCustomerLedgerEntryAsync(int customerId, decimal amount, string description)
+    {
+        await InitializeAsync();
+        if (amount==0) throw new ArgumentException("مبلغ نباید صفر باشد.");
+        if (await _db.FindAsync<Customer>(customerId) is null) throw new InvalidOperationException("مشتری یافت نشد.");
+        await _db.InsertAsync(new CustomerLedgerEntry {CustomerId=customerId,Amount=amount,Description=description.Trim()});
+    }
+    public async Task<List<(Customer Customer, decimal Balance)>> GetDebtorBalancesAsync()
+    {
+        await InitializeAsync();
+        var clients=await GetCustomersAsync();
+        var entries=await _db.Table<CustomerLedgerEntry>().ToListAsync();
+        return clients.Select(c=>(Customer:c,Balance:entries.Where(x=>x.CustomerId==c.Id).Sum(x=>x.Amount)))
+            .Where(x=>x.Balance>0).OrderByDescending(x=>x.Balance).ToList();
+    }
+    public async Task<List<SaleItem>> GetSaleItemsAsync(int saleId)
+    {
+        await InitializeAsync();
+        return await _db.Table<SaleItem>().Where(x => x.SaleId == saleId).ToListAsync();
+    }
+
+    public async Task<List<Sale>> GetRecentSalesAsync(int count = 10)
+    {
+        await InitializeAsync();
+        return await _db.Table<Sale>()
+            .OrderByDescending(s => s.SoldAtUtc)
+            .Take(Math.Clamp(count, 1, 100))
+            .ToListAsync();
+    }
+
+    public async Task<(decimal Pos, decimal Cash, decimal Credit, decimal Received)> GetPaymentSummaryAsync(DateTime fromLocal, DateTime toLocal)
+    {
+        await InitializeAsync();
+        var fromUtc = fromLocal.ToUniversalTime();
+        var toUtc = toLocal.ToUniversalTime();
+        var sales = await _db.Table<Sale>().Where(s => s.SoldAtUtc >= fromUtc && s.SoldAtUtc < toUtc).ToListAsync();
+        var pos = sales.Where(s => s.PaymentMethod == "POS").Sum(s => s.TotalAmount);
+        var cash = sales.Where(s => s.PaymentMethod == "Cash").Sum(s => s.TotalAmount);
+        var credit = sales.Where(s => s.PaymentMethod == "Credit").Sum(s => s.TotalAmount);
+        return (pos, cash, credit, pos + cash);
+    }
+
+    public async Task<(decimal Sales, decimal Cost, decimal GrossProfit, int InvoiceCount)> GetSummaryAsync(DateTime fromLocal, DateTime toLocal)
+    {
+        await InitializeAsync();
+        var fromUtc = fromLocal.ToUniversalTime();
+        var toUtc = toLocal.ToUniversalTime();
+        var sales = await _db.Table<Sale>().Where(s => s.SoldAtUtc >= fromUtc && s.SoldAtUtc < toUtc).ToListAsync();
+        var totalSales = sales.Sum(s => s.TotalAmount);
+        var totalCost = sales.Sum(s => s.TotalCost);
+        return (totalSales, totalCost, totalSales - totalCost, sales.Count);
+    }
+}

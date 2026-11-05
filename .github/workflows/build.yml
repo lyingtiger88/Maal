@@ -1,0 +1,42 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ feature/store-mvp ]
+    paths:
+      - '**.cs'
+      - '**.xaml'
+      - '**.csproj'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - name: Install Android MAUI workload
+        run: dotnet workload install maui-android
+      - name: Restore
+        run: dotnet restore AdvancedShoppingApp.csproj
+      - name: Publish Android APK
+        run: dotnet publish AdvancedShoppingApp.csproj -f net9.0-android -c Release --no-restore -p:AndroidPackageFormat=apk
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AdvancedShoppingApp-Android-APK
+          path: bin/Release/net9.0-android/publish/*.apk
+          if-no-files-found: error
+          retention-days: 1
