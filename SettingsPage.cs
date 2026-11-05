@@ -1,4 +1,5 @@
 using AdvancedShoppingApp.Services;
+using AdvancedShoppingApp.Models;
 
 namespace AdvancedShoppingApp;
 
@@ -44,6 +45,50 @@ public sealed class SettingsPage : ContentPage
         };
         var backup = new Button { Text = "پشتیبان‌گیری و بازیابی", BackgroundColor = Color.FromArgb("#334155"), TextColor = Colors.White };
         backup.Clicked += async (_, _) => await Navigation.PushAsync(new BackupPage(db));
+        // Category administration is centralized in the main Settings tab.
+        var newCategory = new Entry { Placeholder = "نام دسته‌بندی جدید", TextColor = Colors.Black };
+        var categoryPicker = new Picker { Title = "انتخاب دسته‌بندی برای تغییر نام", TextColor = Colors.Black };
+        var renamedCategory = new Entry { Placeholder = "نام جدید دسته‌بندی", TextColor = Colors.Black };
+        var categoryStatus = new Label { TextColor = Color.FromArgb("#425466") };
+        async Task ReloadCategoriesAsync()
+        {
+            var selectedId=(categoryPicker.SelectedItem as ProductCategory)?.Id;
+            var categories=await db.GetCategoriesAsync();
+            categoryPicker.ItemsSource=null;
+            categoryPicker.ItemDisplayBinding=new Binding(nameof(ProductCategory.Name));
+            categoryPicker.ItemsSource=categories;
+            categoryPicker.SelectedItem=categories.FirstOrDefault(x=>x.Id==selectedId);
+        }
+        var addCategory = new Button { Text = "افزودن دسته‌بندی", BackgroundColor = Color.FromArgb("#087F70"), TextColor = Colors.White };
+        addCategory.Clicked += async (_,_) =>
+        {
+            try
+            {
+                await db.AddCategoryAsync(newCategory.Text ?? "");
+                newCategory.Text = "";
+                await ReloadCategoriesAsync();
+                categoryStatus.Text = "دسته‌بندی اضافه شد.";
+            }
+            catch (Exception ex) { await DisplayAlert("دسته‌بندی", ex.Message, "باشه"); }
+        };
+        var renameCategory = new Button { Text = "تغییر نام دسته‌بندی", BackgroundColor = Color.FromArgb("#2457C5"), TextColor = Colors.White };
+        renameCategory.Clicked += async (_,_) =>
+        {
+            if (categoryPicker.SelectedItem is not ProductCategory selected)
+            {
+                await DisplayAlert("دسته‌بندی","ابتدا یک دسته‌بندی انتخاب کنید.","باشه");
+                return;
+            }
+            try
+            {
+                await db.RenameCategoryAsync(selected.Id,renamedCategory.Text ?? "");
+                renamedCategory.Text = "";
+                await ReloadCategoriesAsync();
+                categoryStatus.Text = "نام دسته‌بندی و دسته کالاهای وابسته به‌روزرسانی شد.";
+            }
+            catch (Exception ex) { await DisplayAlert("دسته‌بندی",ex.Message,"باشه"); }
+        };
+        _ = ReloadCategoriesAsync();
         Content = new ScrollView { Content = new VerticalStackLayout
         {
             Padding = new Thickness(20), Spacing = 15,
@@ -51,6 +96,8 @@ public sealed class SettingsPage : ContentPage
                 new Label { Text = "تنظیمات برنامه", FontSize = 26, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#172B4D") },
                 new Label { Text = "اطلاعات فروشگاه", TextColor = Color.FromArgb("#172B4D"), FontAttributes = FontAttributes.Bold },
                 storeName, currency, theme, save,
+                new Label { Text = "مدیریت دسته‌بندی محصولات", FontSize = 20, TextColor = Color.FromArgb("#172B4D"), FontAttributes = FontAttributes.Bold },
+                newCategory, addCategory, categoryPicker, renamedCategory, renameCategory, categoryStatus,
                 new Label { Text = "تنظیمات کاربری", TextColor = Color.FromArgb("#172B4D"), FontAttributes = FontAttributes.Bold },
                 account, backup, note
             }
