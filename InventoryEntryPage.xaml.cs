@@ -19,6 +19,7 @@ public partial class InventoryEntryPage : ContentPage
     {
         base.OnAppearing();
         await RefreshInventoryAsync();
+        LowStockThresholdEntry.Text=await _database.GetSettingAsync("inventory.lowStockThreshold")??"5";
     }
     private async Task<string?> ScanAsync(bool numericOnly)
     {
@@ -114,17 +115,16 @@ public partial class InventoryEntryPage : ContentPage
     {
         ProductForm.IsVisible = panel=="form";
         InventoryPanel.IsVisible = panel=="stock";
-        CategoriesPanel.IsVisible = panel=="categories";
+        InventorySettingsPanel.IsVisible = panel=="settings";
     }
     private void OnShowForm(object sender,EventArgs e)=>ShowPanel("form");
     private void OnShowInventory(object sender,EventArgs e)=>ShowPanel("stock");
-    private void OnShowCategories(object sender,EventArgs e)=>ShowPanel("categories");
+    private void OnShowSettings(object sender,EventArgs e)=>ShowPanel("settings");
     private async Task RefreshInventoryAsync()
     {
         _inventory=await _database.GetProductsAsync();
         var categories=await _database.GetCategoriesAsync();
         CategoryPicker.ItemsSource=null; CategoryPicker.ItemDisplayBinding=new Binding("Name"); CategoryPicker.ItemsSource=categories;
-        EditCategoryPicker.ItemsSource=null;EditCategoryPicker.ItemDisplayBinding=new Binding("Name");EditCategoryPicker.ItemsSource=categories;
         var oldFilter=InventoryCategoryFilter.SelectedItem?.ToString();
         InventoryCategoryFilter.ItemsSource=null;
         InventoryCategoryFilter.ItemsSource=new List<string>{"همه دسته‌ها"}.Concat(categories.Select(x=>x.Name)).ToList();
@@ -180,16 +180,15 @@ public partial class InventoryEntryPage : ContentPage
     private async void OnTransferClicked(object sender,EventArgs e)=>await RecordAsync("Transfer");
     private async void OnDamageClicked(object sender,EventArgs e)=>await RecordAsync("Damage");
     private async void OnReturnClicked(object sender,EventArgs e)=>await RecordAsync("Return");
-    private async void OnAddCategoryClicked(object sender,EventArgs e)
+    private async void OnSaveInventorySettingsClicked(object sender, EventArgs e)
     {
-        try{await _database.AddCategoryAsync(CategoryNameEntry.Text??"");CategoryNameEntry.Text="";await RefreshInventoryAsync();}
-        catch(Exception ex){await DisplayAlert("دسته‌بندی",ex.Message,"باشه");}
-    }
-    private async void OnRenameCategoryClicked(object sender,EventArgs e)
-    {
-        if(EditCategoryPicker.SelectedItem is not ProductCategory category){await DisplayAlert("دسته‌بندی","یک دسته انتخاب کنید.","باشه");return;}
-        try{await _database.RenameCategoryAsync(category.Id,RenameCategoryEntry.Text??"");RenameCategoryEntry.Text="";await RefreshInventoryAsync();}
-        catch(Exception ex){await DisplayAlert("دسته‌بندی",ex.Message,"باشه");}
+        if(!TryInt(LowStockThresholdEntry.Text,out var threshold)||threshold<0)
+        {
+            await DisplayAlert("موجودی","حداقل موجودی باید یک عدد صحیح و غیرمنفی باشد.","باشه");
+            return;
+        }
+        await _database.SetSettingAsync("inventory.lowStockThreshold",threshold.ToString(CultureInfo.InvariantCulture));
+        await DisplayAlert("ذخیره شد","تنظیمات موجودی ذخیره شد.","باشه");
     }
 
     private static string NormalizeDigits(string? value)
