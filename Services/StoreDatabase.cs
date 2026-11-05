@@ -35,6 +35,11 @@ public sealed class StoreDatabase
             await _db.CreateTableAsync<CustomerLedgerEntry>();
             await _db.CreateTableAsync<ProductCategory>();
             await _db.CreateTableAsync<StockMovement>();
+            foreach (var categoryName in new[] { "کنسروها", "حبوبات", "لبنیات", "نوشیدنی‌ها", "تنقلات", "مواد شوینده", "برنج و غلات", "روغن و چاشنی", "مواد پروتئینی", "بهداشت شخصی" })
+            {
+                if (await _db.Table<ProductCategory>().Where(x => x.Name == categoryName).CountAsync() == 0)
+                    await _db.InsertAsync(new ProductCategory { Name = categoryName });
+            }
             _initialized = true;
         }
         finally { _initLock.Release(); }
