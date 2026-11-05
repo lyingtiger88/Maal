@@ -9,7 +9,7 @@
    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
     <Button Text="ثبت کالا" Clicked="OnShowForm" BackgroundColor="#2457C5" TextColor="White"/>
     <Button Grid.Column="1" Text="موجودی و عملیات" Clicked="OnShowInventory" BackgroundColor="#087F70" TextColor="White" FontSize="12"/>
-    <Button Grid.Column="2" Text="دسته‌بندی‌ها" Clicked="OnShowCategories" BackgroundColor="#334155" TextColor="White" FontSize="12"/>
+    <Button Grid.Column="2" Text="تنظیمات" Clicked="OnShowSettings" BackgroundColor="#334155" TextColor="White" FontSize="12"/>
    </Grid>
             <Border x:Name="ProductForm" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 18" Padding="16">
                 <VerticalStackLayout Spacing="11">
@@ -58,13 +58,12 @@
     <Label Text="تاریخچه عملیات کالا" FontAttributes="Bold" TextColor="#172B4D"/>
     <VerticalStackLayout x:Name="MovementHistory" Spacing="4"/>
    </VerticalStackLayout>
-   <VerticalStackLayout x:Name="CategoriesPanel" IsVisible="False" Spacing="12">
-    <Label Text="مدیریت دسته‌بندی کالا" FontSize="21" FontAttributes="Bold" TextColor="#172B4D"/>
-    <Entry x:Name="CategoryNameEntry" Placeholder="نام دسته‌بندی جدید"/>
-    <Button Text="افزودن دسته‌بندی" Clicked="OnAddCategoryClicked" BackgroundColor="#087F70" TextColor="White"/>
-    <Picker x:Name="EditCategoryPicker" Title="دسته‌بندی برای ویرایش"/>
-    <Entry x:Name="RenameCategoryEntry" Placeholder="نام جدید دسته‌بندی"/>
-    <Button Text="تغییر نام دسته‌بندی" Clicked="OnRenameCategoryClicked" BackgroundColor="#2457C5" TextColor="White"/>
+   <VerticalStackLayout x:Name="InventorySettingsPanel" IsVisible="False" Spacing="12">
+    <Label Text="تنظیمات موجودی کالا" FontSize="21" FontAttributes="Bold" TextColor="#172B4D"/>
+    <Label Text="حداقل موجودی برای هشدار کمبود کالا" TextColor="#172B4D"/>
+    <Entry x:Name="LowStockThresholdEntry" Placeholder="مثلاً ۵" Keyboard="Numeric"/>
+    <Button Text="ذخیره تنظیمات موجودی" Clicked="OnSaveInventorySettingsClicked" BackgroundColor="#2457C5" TextColor="White"/>
+    <Label Text="برای ساخت و ویرایش دسته‌بندی کالا، از سربرگ اصلی تنظیمات استفاده کنید." TextColor="#65758B"/>
    </VerticalStackLayout>
   </VerticalStackLayout>
  </ScrollView>
