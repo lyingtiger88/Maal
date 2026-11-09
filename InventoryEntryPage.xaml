@@ -12,9 +12,22 @@
    </Grid>
             <Border x:Name="ProductForm" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 18" Padding="16">
                 <VerticalStackLayout Spacing="11">
-                    <Label Text="ثبت کالای جدید" FontSize="19" FontAttributes="Bold" TextColor="#172B4D" />
+                    <Label x:Name="ProductFormTitle" Text="ثبت کالای جدید" FontSize="19" FontAttributes="Bold" TextColor="#172B4D" />
                     <Entry x:Name="NameEntry" Placeholder="نام کالا *" />
                     <Picker x:Name="CategoryPicker" Title="دسته‌بندی کالا" />
+                    <Label Text="تصویر یا آیکن محصول" FontAttributes="Bold" TextColor="#172B4D"/>
+                    <Grid ColumnDefinitions="76,*,Auto" ColumnSpacing="8">
+                      <Border Stroke="#E2E8F0" BackgroundColor="#F0F4F8" StrokeShape="RoundRectangle 12" Padding="4" HeightRequest="72" WidthRequest="72">
+                        <Grid>
+                          <Image x:Name="ProductImagePreview" Aspect="AspectFill" IsVisible="False"/>
+                          <Label x:Name="ProductIconPreview" Text="📦" FontSize="30" HorizontalOptions="Center" VerticalOptions="Center"/>
+                        </Grid>
+                      </Border>
+                      <Entry Grid.Column="1" x:Name="ProductIconEntry" Text="📦" Placeholder="آیکن کالا" VerticalOptions="Center"/>
+                      <Button Grid.Column="2" Text="انتخاب عکس" Clicked="OnPickProductImageClicked" BackgroundColor="#2457C5" TextColor="White" FontSize="12"/>
+                    </Grid>
+                    <Button Text="حذف عکس محصول" Clicked="OnRemoveProductImageClicked" BackgroundColor="#FEE2E2" TextColor="#991B1B" HorizontalOptions="Start"/>
+                    <Button x:Name="CancelProductEditButton" Text="لغو ویرایش" IsVisible="False" Clicked="OnCancelProductEditClicked" BackgroundColor="#E8EEFF" TextColor="#2457C5"/>
                     <Label Text="تصویر و آیکن کالا" FontAttributes="Bold" TextColor="#172B4D"/>
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                         <Border BackgroundColor="#F0F4F8" Stroke="#E2E8F0" StrokeShape="RoundRectangle 12" Padding="8" WidthRequest="68" HeightRequest="68">
@@ -42,7 +55,7 @@
                         <Entry x:Name="CostEntry" Grid.Column="1" Placeholder="قیمت پایه (واحد انتخاب‌شده)" Keyboard="Numeric" />
                     </Grid>
                     <Entry x:Name="PriceEntry" Placeholder="قیمت فروش (واحد انتخاب‌شده)" Keyboard="Numeric" />
-                    <Button Text="ذخیره کالا" Clicked="OnSaveProductClicked" BackgroundColor="#087F70" TextColor="White" />
+                    <Button x:Name="SaveProductButton" Text="ذخیره کالا" Clicked="OnSaveProductClicked" BackgroundColor="#087F70" TextColor="White" />
                 </VerticalStackLayout>
             </Border>
    <VerticalStackLayout x:Name="InventoryPanel" Spacing="10" IsVisible="False">
@@ -52,11 +65,12 @@
     <CollectionView x:Name="InventoryList" HeightRequest="360" SelectionMode="Single" SelectionChanged="OnInventorySelectionChanged">
      <CollectionView.ItemTemplate><DataTemplate><Border BackgroundColor="White" Stroke="#E2E8F0" Padding="10" Margin="2">
       <Grid ColumnDefinitions="64,*" ColumnSpacing="10">
-       <Border BackgroundColor="#F0F4F8" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="4" HeightRequest="60" WidthRequest="60"><Grid><Image Source="{Binding ImagePath}" Aspect="AspectFill"/><Label Text="{Binding IconGlyph}" FontSize="25" HorizontalOptions="Center" VerticalOptions="Center"/></Grid></Border>
+       <Border BackgroundColor="#F0F4F8" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="4" HeightRequest="60" WidthRequest="60"><Grid><Image Source="{Binding ImageSourcePath}" IsVisible="{Binding HasImage}" Aspect="AspectFill"/><Label Text="{Binding IconGlyph}" IsVisible="{Binding HasNoImage}" FontSize="25" HorizontalOptions="Center" VerticalOptions="Center"/></Grid></Border>
        <VerticalStackLayout Grid.Column="1" Spacing="4">
        <Label Text="{Binding Name}" FontAttributes="Bold" TextColor="#172B4D"/>
        <Label Text="{Binding Category, StringFormat='دسته: {0}'}" TextColor="#65758B"/>
        <Label Text="{Binding StockQuantity, StringFormat='موجودی: {0}'}" TextColor="#087F70"/>
+       <Button Text="ویرایش مشخصات / تصویر" CommandParameter="{Binding .}" Clicked="OnEditExistingProductClicked" BackgroundColor="#E8EEFF" TextColor="#2457C5" FontSize="11"/>
        </VerticalStackLayout>
       </Grid>
      </Border></DataTemplate></CollectionView.ItemTemplate>
