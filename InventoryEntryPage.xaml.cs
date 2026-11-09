@@ -13,7 +13,6 @@ public partial class InventoryEntryPage : ContentPage
     private Product? _editingProduct;
     private string _selectedImageFileName = "";
     private bool _manualCategoryChoice;
-    private string _pendingProductImagePath = string.Empty;
     public InventoryEntryPage(StoreDatabase database)
     {
         InitializeComponent();
@@ -22,7 +21,6 @@ public partial class InventoryEntryPage : ContentPage
         ProductIconEntry.TextChanged += (_, e) => ProductIconPreview.Text =
             string.IsNullOrWhiteSpace(e.NewTextValue) ? "📦" : e.NewTextValue;
         CategoryPicker.SelectedIndexChanged += (_, _) => { if (CategoryPicker.IsFocused) _manualCategoryChoice = true; };
-        ProductIconEntry.TextChanged += (_,e) => ProductIconPreview.Text = string.IsNullOrWhiteSpace(e.NewTextValue) ? "📦" : e.NewTextValue;
     }
     protected override async void OnAppearing()
     {
@@ -56,38 +54,6 @@ public partial class InventoryEntryPage : ContentPage
         var code = await ScanAsync(false);
         if (!string.IsNullOrWhiteSpace(code)) QrEntry.Text = code;
     }
-    private async void OnPickProductImageClicked(object sender, EventArgs e)
-    {
-        try
-        {
-            var file = await FilePicker.Default.PickAsync(new PickOptions
-            {
-                PickerTitle = "انتخاب تصویر کالا",
-                FileTypes = FilePickerFileType.Images
-            });
-            if (file is null) return;
-            var folder = Path.Combine(FileSystem.AppDataDirectory, "ProductImages");
-            Directory.CreateDirectory(folder);
-            var extension = Path.GetExtension(file.FileName);
-            if (string.IsNullOrWhiteSpace(extension)) extension = ".jpg";
-            var destination = Path.Combine(folder, Guid.NewGuid().ToString("N") + extension);
-            await using var input = await file.OpenReadAsync();
-            await using var output = File.Create(destination);
-            await input.CopyToAsync(output);
-            _pendingProductImagePath = destination;
-            ProductImagePreview.Source = ImageSource.FromFile(destination);
-            ProductIconPreview.IsVisible = false;
-        }
-        catch (Exception ex) { await DisplayAlert("تصویر کالا", "انتخاب یا ذخیره تصویر انجام نشد: " + ex.Message, "باشه"); }
-    }
-
-    private void OnRemoveProductImageClicked(object sender, EventArgs e)
-    {
-        _pendingProductImagePath = string.Empty;
-        ProductImagePreview.Source = null;
-        ProductIconPreview.IsVisible = true;
-    }
-
     private async void OnPickProductImageClicked(object sender, EventArgs e)
     {
         try
@@ -222,8 +188,6 @@ public partial class InventoryEntryPage : ContentPage
                 SellingPrice = Money.ToStored(price),
                 Category = (CategoryPicker.SelectedItem as ProductCategory)?.Name ?? "",
                 ImageFileName = _selectedImageFileName,
-                IconGlyph = string.IsNullOrWhiteSpace(ProductIconEntry.Text) ? "📦" : ProductIconEntry.Text.Trim(),
-                ImagePath = _pendingProductImagePath,
                 IconGlyph = string.IsNullOrWhiteSpace(ProductIconEntry.Text) ? "📦" : ProductIconEntry.Text.Trim()
             };
 
