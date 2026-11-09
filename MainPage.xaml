@@ -128,6 +128,12 @@
                                         <Label Text="{Binding IconGlyph}" FontSize="30" HorizontalOptions="Center" VerticalOptions="Center"/>
                                     </Grid>
                                 </Border>
+                                <Border BackgroundColor="#F0F4F8" StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="4" WidthRequest="80" HeightRequest="80" HorizontalOptions="Center">
+                                  <Grid>
+                                    <Image Source="{Binding ImageSourcePath}" IsVisible="{Binding HasImage}" Aspect="AspectFill"/>
+                                    <Label Text="{Binding IconGlyph}" IsVisible="{Binding HasNoImage}" FontSize="32" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                  </Grid>
+                                </Border>
                                 <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="15" TextColor="#172B4D" LineBreakMode="TailTruncation" />
                                 <Label Text="{Binding Sku, StringFormat='کد: {0}'}" FontSize="11" TextColor="#65758B" />
                                 <Label Text="{Binding SellingPrice, Converter={StaticResource MoneyConverter}}" FontSize="15" FontAttributes="Bold" TextColor="#087F70" />
