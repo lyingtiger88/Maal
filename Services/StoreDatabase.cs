@@ -33,12 +33,6 @@ public sealed class StoreDatabase
                 await _db.ExecuteAsync("ALTER TABLE Products ADD COLUMN ImageFileName TEXT NOT NULL DEFAULT ''");
             if (!columns.Any(x => x.name == "IconGlyph"))
                 await _db.ExecuteAsync("ALTER TABLE Products ADD COLUMN IconGlyph TEXT NOT NULL DEFAULT '📦'");
-            // Additive migration keeps existing product databases and sales intact.
-            var productColumns = await _db.QueryAsync<ColumnInfo>("PRAGMA table_info(Products)");
-            if (!productColumns.Any(x => x.name == "ImagePath"))
-                await _db.ExecuteAsync("ALTER TABLE Products ADD COLUMN ImagePath TEXT NOT NULL DEFAULT ''");
-            if (!productColumns.Any(x => x.name == "IconGlyph"))
-                await _db.ExecuteAsync("ALTER TABLE Products ADD COLUMN IconGlyph TEXT NOT NULL DEFAULT '📦'");
             await _db.CreateTableAsync<Sale>();
             await _db.CreateTableAsync<SaleItem>();
             await _db.CreateTableAsync<AppSetting>();
@@ -75,7 +69,6 @@ public sealed class StoreDatabase
 
     private sealed class TableNameRow { public string name { get; set; } = ""; }
     private sealed class ProductColumnInfo { public string name { get; set; } = ""; }
-    private sealed class ColumnInfo { public int cid { get; set; } public string name { get; set; } = ""; public string type { get; set; } = ""; }
 
     public async Task<string> CreateBackupAsync()
     {
