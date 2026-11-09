@@ -27,6 +27,12 @@ public sealed class StoreDatabase
         {
             if (_initialized) return;
             await _db.CreateTableAsync<Product>();
+            // SQLite CreateTableAsync does not reliably add fields to existing user databases.
+            var columns = await _db.QueryAsync<ProductColumnInfo>("PRAGMA table_info(Products)");
+            if (!columns.Any(x => x.name == "ImageFileName"))
+                await _db.ExecuteAsync("ALTER TABLE Products ADD COLUMN ImageFileName TEXT NOT NULL DEFAULT ''");
+            if (!columns.Any(x => x.name == "IconGlyph"))
+                await _db.ExecuteAsync("ALTER TABLE Products ADD COLUMN IconGlyph TEXT NOT NULL DEFAULT '📦'");
             // Additive migration keeps existing product databases and sales intact.
             var productColumns = await _db.QueryAsync<ColumnInfo>("PRAGMA table_info(Products)");
             if (!productColumns.Any(x => x.name == "ImagePath"))
@@ -68,6 +74,7 @@ public sealed class StoreDatabase
     }
 
     private sealed class TableNameRow { public string name { get; set; } = ""; }
+    private sealed class ProductColumnInfo { public string name { get; set; } = ""; }
     private sealed class ColumnInfo { public int cid { get; set; } public string name { get; set; } = ""; public string type { get; set; } = ""; }
 
     public async Task<string> CreateBackupAsync()
@@ -144,6 +151,10 @@ public sealed class StoreDatabase
         using (var zip = ZipFile.Open(archive, ZipArchiveMode.Create))
         {
             zip.CreateEntryFromFile(dbSnapshot, "database/advancedshoppingapp.db3", CompressionLevel.Optimal);
+            var photoDirectory = Path.Combine(FileSystem.AppDataDirectory, "ProductImages");
+            if (Directory.Exists(photoDirectory))
+                foreach (var photo in Directory.GetFiles(photoDirectory))
+                    zip.CreateEntryFromFile(photo, "product-images/" + Path.GetFileName(photo), CompressionLevel.Optimal);
             var invoices = Path.Combine(FileSystem.AppDataDirectory, "Invoices");
             if (Directory.Exists(invoices))
                 foreach (var file in Directory.GetFiles(invoices, "*", SearchOption.TopDirectoryOnly))
@@ -170,6 +181,14 @@ public sealed class StoreDatabase
             entry.ExtractToFile(staged);
             ValidateBackup(staged);
             await RestoreBackupAsync(staged);
+            var photoDirectory = Path.Combine(FileSystem.AppDataDirectory, "ProductImages");
+            Directory.CreateDirectory(photoDirectory);
+            foreach (var item in zip.Entries)
+            {
+                if (!item.FullName.StartsWith("product-images/", StringComparison.Ordinal) || string.IsNullOrEmpty(item.Name)) continue;
+                if (item.Name != Path.GetFileName(item.FullName)) continue;
+                item.ExtractToFile(Path.Combine(photoDirectory, item.Name), true);
+            }
             var invoices = Path.Combine(FileSystem.AppDataDirectory, "Invoices");
             Directory.CreateDirectory(invoices);
             foreach (var item in zip.Entries)
