@@ -10,12 +10,18 @@ public partial class InventoryEntryPage : ContentPage
     private readonly StoreDatabase _database;
     private Product? _selectedProduct;
     private List<Product> _inventory = new();
+    private Product? _editingProduct;
+    private string _selectedImageFileName = "";
+    private bool _manualCategoryChoice;
     private string _pendingProductImagePath = string.Empty;
     public InventoryEntryPage(StoreDatabase database)
     {
         InitializeComponent();
         _database = database;
         NameEntry.TextChanged += OnProductNameChanged;
+        ProductIconEntry.TextChanged += (_, e) => ProductIconPreview.Text =
+            string.IsNullOrWhiteSpace(e.NewTextValue) ? "📦" : e.NewTextValue;
+        CategoryPicker.SelectedIndexChanged += (_, _) => { if (CategoryPicker.IsFocused) _manualCategoryChoice = true; };
         ProductIconEntry.TextChanged += (_,e) => ProductIconPreview.Text = string.IsNullOrWhiteSpace(e.NewTextValue) ? "📦" : e.NewTextValue;
     }
     protected override async void OnAppearing()
@@ -82,6 +88,95 @@ public partial class InventoryEntryPage : ContentPage
         ProductIconPreview.IsVisible = true;
     }
 
+    private async void OnPickProductImageClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            var image = await FilePicker.Default.PickAsync(new PickOptions
+            {
+                PickerTitle = "تصویر محصول را انتخاب کنید",
+                FileTypes = FilePickerFileType.Images
+            });
+            if (image is null) return;
+            var ext = Path.GetExtension(image.FileName).ToLowerInvariant();
+            if (ext is not (".jpg" or ".jpeg" or ".png" or ".webp"))
+            {
+                await DisplayAlert("تصویر نامعتبر", "فرمت JPG، PNG یا WEBP انتخاب کنید.", "باشه");
+                return;
+            }
+            var folder = Path.Combine(FileSystem.AppDataDirectory, "ProductImages");
+            Directory.CreateDirectory(folder);
+            var fileName = Guid.NewGuid().ToString("N") + ext;
+            var destination = Path.Combine(folder, fileName);
+            await using (var source = await image.OpenReadAsync())
+            await using (var target = File.Create(destination))
+            {
+                await source.CopyToAsync(target);
+            }
+            _selectedImageFileName = fileName;
+            UpdateMediaPreview();
+        }
+        catch (Exception ex) { await DisplayAlert("خطای تصویر", ex.Message, "باشه"); }
+    }
+
+    private void OnRemoveProductImageClicked(object sender, EventArgs e)
+    {
+        _selectedImageFileName = "";
+        UpdateMediaPreview();
+    }
+
+    private void UpdateMediaPreview()
+    {
+        var path = Path.Combine(FileSystem.AppDataDirectory, "ProductImages",
+            Path.GetFileName(_selectedImageFileName));
+        var hasImage = !string.IsNullOrWhiteSpace(_selectedImageFileName) && File.Exists(path);
+        ProductImagePreview.IsVisible = hasImage;
+        ProductImagePreview.Source = hasImage ? ImageSource.FromFile(path) : null;
+        ProductIconPreview.IsVisible = !hasImage;
+    }
+
+    private async void OnEditExistingProductClicked(object sender, EventArgs e)
+    {
+        if ((sender as Button)?.CommandParameter is not Product product) return;
+        _editingProduct = product;
+        _manualCategoryChoice = true;
+        NameEntry.Text = product.Name;
+        SkuEntry.Text = product.Sku;
+        BarcodeEntry.Text = product.Barcode;
+        QrEntry.Text = product.QrCode;
+        StockEntry.Text = product.StockQuantity.ToString(CultureInfo.InvariantCulture);
+        CostEntry.Text = Money.Display(product.UnitCost).ToString(CultureInfo.InvariantCulture);
+        PriceEntry.Text = Money.Display(product.SellingPrice).ToString(CultureInfo.InvariantCulture);
+        CategoryPicker.SelectedItem = (CategoryPicker.ItemsSource as IEnumerable<ProductCategory>)?
+            .FirstOrDefault(x => x.Name == product.Category);
+        ProductIconEntry.Text = product.IconGlyph;
+        _selectedImageFileName = product.ImageFileName;
+        UpdateMediaPreview();
+        ProductFormTitle.Text = "ویرایش کالا و تصویر";
+        SaveProductButton.Text = "ثبت تغییرات";
+        CancelProductEditButton.IsVisible = true;
+        ShowPanel("form");
+        await DisplayAlert("ویرایش کالا", "اطلاعات و تصویر محصول را ویرایش و سپس ثبت تغییرات را انتخاب کنید.", "باشه");
+    }
+
+    private void OnCancelProductEditClicked(object sender, EventArgs e) => ResetProductEditor();
+
+    private void ResetProductEditor()
+    {
+        _editingProduct = null;
+        _manualCategoryChoice = false;
+        _selectedImageFileName = "";
+        NameEntry.Text = SkuEntry.Text = BarcodeEntry.Text = QrEntry.Text = "";
+        StockEntry.Text = CostEntry.Text = PriceEntry.Text = "";
+        ProductIconEntry.Text = "📦";
+        CategoryPicker.SelectedItem = null;
+        UpdateMediaPreview();
+        ProductFormTitle.Text = "ثبت کالای جدید";
+        SaveProductButton.Text = "ذخیره کالا";
+        CancelProductEditButton.IsVisible = false;
+        CategorySuggestionLabel.Text = "با وارد کردن نام کالا، دسته پیشنهادی نمایش داده می‌شود.";
+    }
+
     private async void OnSaveProductClicked(object sender, EventArgs e)
     {
         if (string.IsNullOrWhiteSpace(NameEntry.Text))
@@ -106,9 +201,9 @@ public partial class InventoryEntryPage : ContentPage
         try
         {
             var existingProducts = await _database.GetProductsAsync();
-            if ((!string.IsNullOrWhiteSpace(sku) && existingProducts.Any(p => string.Equals(p.Sku, sku, StringComparison.OrdinalIgnoreCase))) ||
-                (!string.IsNullOrWhiteSpace(barcode) && existingProducts.Any(p => string.Equals(p.Barcode, barcode, StringComparison.OrdinalIgnoreCase))) ||
-                (!string.IsNullOrWhiteSpace(qrCode) && existingProducts.Any(p => string.Equals(p.QrCode, qrCode, StringComparison.OrdinalIgnoreCase))))
+            if ((!string.IsNullOrWhiteSpace(sku) && existingProducts.Any(p => p.Id != _editingProduct?.Id && string.Equals(p.Sku, sku, StringComparison.OrdinalIgnoreCase))) ||
+                (!string.IsNullOrWhiteSpace(barcode) && existingProducts.Any(p => p.Id != _editingProduct?.Id && string.Equals(p.Barcode, barcode, StringComparison.OrdinalIgnoreCase))) ||
+                (!string.IsNullOrWhiteSpace(qrCode) && existingProducts.Any(p => p.Id != _editingProduct?.Id && string.Equals(p.QrCode, qrCode, StringComparison.OrdinalIgnoreCase))))
             {
                 await DisplayAlert("کد تکراری", "کد داخلی، بارکد یا مقدار QR واردشده قبلاً برای کالای دیگری ثبت شده است.", "باشه");
                 return;
@@ -116,6 +211,8 @@ public partial class InventoryEntryPage : ContentPage
 
             var product = new Product
             {
+                Id = _editingProduct?.Id ?? 0,
+                CreatedAtUtc = _editingProduct?.CreatedAtUtc ?? DateTime.UtcNow,
                 Name = NameEntry.Text.Trim(),
                 Sku = sku,
                 Barcode = barcode,
@@ -124,26 +221,16 @@ public partial class InventoryEntryPage : ContentPage
                 UnitCost = Money.ToStored(cost),
                 SellingPrice = Money.ToStored(price),
                 Category = (CategoryPicker.SelectedItem as ProductCategory)?.Name ?? "",
+                ImageFileName = _selectedImageFileName,
+                IconGlyph = string.IsNullOrWhiteSpace(ProductIconEntry.Text) ? "📦" : ProductIconEntry.Text.Trim(),
                 ImagePath = _pendingProductImagePath,
                 IconGlyph = string.IsNullOrWhiteSpace(ProductIconEntry.Text) ? "📦" : ProductIconEntry.Text.Trim()
             };
 
             await _database.SaveProductAsync(product);
-            NameEntry.Text = string.Empty;
-            _pendingProductImagePath = string.Empty;
-            ProductImagePreview.Source = null;
-            ProductIconEntry.Text = "📦";
-            ProductIconPreview.IsVisible = true;
-            CategoryPicker.SelectedItem = null;
-            CategorySuggestionLabel.Text = "با وارد کردن نام کالا، دسته پیشنهادی نمایش داده می‌شود.";
-            SkuEntry.Text = string.Empty;
-            BarcodeEntry.Text = string.Empty;
-            QrEntry.Text = string.Empty;
-            StockEntry.Text = string.Empty;
-            CostEntry.Text = string.Empty;
-            PriceEntry.Text = string.Empty;
+            ResetProductEditor();
             await RefreshInventoryAsync();
-            await DisplayAlert("ثبت شد", "کالا با موفقیت ذخیره شد.", "باشه");
+            await DisplayAlert("ثبت شد", "اطلاعات و تصویر کالا ذخیره شد.", "باشه");
         }
         catch (Exception ex)
         {
@@ -169,7 +256,7 @@ public partial class InventoryEntryPage : ContentPage
             return;
         }
         CategorySuggestionLabel.Text=$"دسته‌بندی پیشنهادی: {suggestion}";
-        if(CategoryPicker.ItemsSource is IEnumerable<ProductCategory> categories)
+        if (!_manualCategoryChoice && CategoryPicker.ItemsSource is IEnumerable<ProductCategory> categories)
         {
             var match=categories.FirstOrDefault(x=>string.Equals(x.Name,suggestion,StringComparison.OrdinalIgnoreCase));
             if(match is not null) CategoryPicker.SelectedItem=match;
