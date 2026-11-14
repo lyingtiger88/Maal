@@ -280,6 +280,186 @@ public partial class MainPage : ContentPage
         }
     }
 
+    private async void OnVoiceCommandClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            SmartAssistantStatus.Text = "در حال دریافت فرمان گفتاری...";
+            var recognized = await VoiceInput.RecognizePersianAsync();
+            if (string.IsNullOrWhiteSpace(recognized))
+            {
+                SmartAssistantStatus.Text = "فرمان گفتاری دریافت نشد.";
+                return;
+            }
+            SmartCommandEntry.Text = recognized;
+            SmartAssistantStatus.Text = "متن تشخیص‌داده‌شده: " + recognized;
+            // The user reviews the recognized phrase before taking any financial action.
+        }
+        catch(Exception ex)
+        {
+            SmartAssistantStatus.Text = "تشخیص صدا در دسترس نیست؛ از فرمان متنی استفاده کنید.";
+            await DisplayAlert("گفتار فارسی", ex.Message, "باشه");
+        }
+    }
+
+    private async void OnExecuteSmartCommandClicked(object sender, EventArgs e)
+    {
+        var text=SmartCommandEntry.Text?.Trim();
+        if(string.IsNullOrWhiteSpace(text))
+        {
+            await DisplayAlert("دستیار فروش","ابتدا یک فرمان وارد کنید.","باشه");
+            return;
+        }
+        try
+        {
+            // Multiple product descriptions can be given in one invoice command.
+            var normalized = SmartCommandParser.Normalize(text);
+            if((normalized.StartsWith("فاکتور ") || normalized.StartsWith("بفروش ")) &&
+                normalized.Contains(" و "))
+            {
+                var offset=normalized.StartsWith("فاکتور ") ? 7 : 6;
+                var parts=normalized[offset..].Split(" و ",StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                if(parts.Length>1 && parts.Length<=12)
+                {
+                    foreach(var item in parts)
+                    {
+                        var piece=SmartCommandParser.Parse(item);
+                        if(piece.Kind!=SmartCommandKind.AddToCart || !await AddSmartProductAsync(piece.Query,piece.Quantity))
+                        {
+                            SmartAssistantStatus.Text="برخی کالاها ثبت نشدند؛ سبد را بررسی کنید.";
+                            return;
+                        }
+                    }
+                    SmartAssistantStatus.Text="کالاهای گفته‌شده به سبد اضافه شدند؛ فاکتور را بررسی و تأیید کنید.";
+                    return;
+                }
+            }
+            var command=SmartCommandParser.Parse(text);
+            switch(command.Kind)
+            {
+                case SmartCommandKind.AddToCart:
+                    if(await AddSmartProductAsync(command.Query,command.Quantity))
+                        SmartAssistantStatus.Text="کالا به سبد اضافه شد. ثبت نهایی فروش تنها با تأیید شما انجام می‌شود.";
+                    break;
+                case SmartCommandKind.Price:
+                case SmartCommandKind.Stock:
+                {
+                    var product=await MatchProductAsync(command.Query);
+                    if(product is null) return;
+                    SmartAssistantStatus.Text=command.Kind==SmartCommandKind.Price
+                        ? $"{product.Name}: {Money.Format(product.SellingPrice)}"
+                        : $"{product.Name}: {product.StockQuantity} عدد موجود است.";
+                    break;
+                }
+                case SmartCommandKind.Debt:
+                {
+                    var debtors=await _database.GetDebtorBalancesAsync();
+                    var candidate=debtors.Where(x=>SmartCommandParser.Normalize(x.Customer.Name)
+                        .Contains(SmartCommandParser.Normalize(command.Query),StringComparison.OrdinalIgnoreCase)).ToList();
+                    SmartAssistantStatus.Text=candidate.Count==0 ? "بدهی ثبت‌شده‌ای برای این نام پیدا نشد."
+                        : string.Join(" | ",candidate.Take(4).Select(x=>$"{x.Customer.Name}: {Money.Format(x.Balance)}"));
+                    break;
+                }
+                case SmartCommandKind.Expense:
+                {
+                    if(command.Amount<=0) throw new InvalidOperationException("مثال: هزینه ۲۵۰۰۰۰ خرید کارتن");
+                    var amount=Money.ToStored(command.Amount);
+                    var approved=await DisplayAlert("تأیید هزینه",
+                        $"هزینه {Money.Format(amount)}\n{command.Query}", "ثبت هزینه","انصراف");
+                    if(!approved)return;
+                    await _database.AddExpenseAsync(amount,command.Query);
+                    SmartAssistantStatus.Text="هزینه در دفتر محلی ثبت شد.";
+                    break;
+                }
+                case SmartCommandKind.Reminder:
+                {
+                    var description=command.Query;
+                    var tomorrow=description.StartsWith("فردا ");
+                    if(tomorrow)description=description[5..].Trim();
+                    if(string.IsNullOrWhiteSpace(description))throw new InvalidOperationException("متن یادآوری را وارد کنید.");
+                    var due=tomorrow?DateTime.Today.AddDays(1).AddHours(9):DateTime.Now.AddHours(1);
+                    var ok=await DisplayAlert("ثبت یادآوری",
+                        $"{description}\nزمان: {due:yyyy/MM/dd HH:mm}", "ثبت","انصراف");
+                    if(!ok)return;
+                    await _database.AddReminderAsync(description,due);
+                    SmartAssistantStatus.Text="یادآوری ذخیره شد (فعلاً بدون اعلان سیستم).";
+                    break;
+                }
+                default:
+                    SmartAssistantStatus.Text="فرمان شناسایی نشد. از مثال‌های بالای کادر استفاده کنید.";
+                    break;
+            }
+        }
+        catch(Exception ex){await DisplayAlert("دستیار فروش",ex.Message,"باشه");}
+    }
+
+    private async Task<Product?> MatchProductAsync(string query)
+    {
+        if(string.IsNullOrWhiteSpace(query))return null;
+        var normalized=SmartCommandParser.Normalize(query);
+        var products=await _database.GetProductsAsync();
+        var matches=products.Where(p=>
+            SmartCommandParser.Normalize(p.Name).Contains(normalized,StringComparison.OrdinalIgnoreCase)
+            || string.Equals(p.Barcode,query,StringComparison.OrdinalIgnoreCase)
+            || string.Equals(p.Sku,query,StringComparison.OrdinalIgnoreCase)).ToList();
+        if(matches.Count==0)
+        {
+            SmartAssistantStatus.Text="کالایی با این نام یا کد پیدا نشد: "+query;
+            return null;
+        }
+        if(matches.Count==1)return matches[0];
+        var choices=matches.Take(8).Select(x=>x.Name+" | "+x.Sku).ToArray();
+        var selected=await DisplayActionSheet("کدام کالا؟","انصراف",null,choices);
+        return matches.Take(8).FirstOrDefault(x=>x.Name+" | "+x.Sku==selected);
+    }
+
+    private async Task<bool> AddSmartProductAsync(string query,int quantity)
+    {
+        var product=await MatchProductAsync(query);
+        if(product is null)return false;
+        var current=_cart.FirstOrDefault(x=>x.ProductId==product.Id);
+        var existing=current?.Quantity??0;
+        if(quantity<=0 || product.StockQuantity-existing<quantity)
+        {
+            SmartAssistantStatus.Text=$"موجودی {product.Name} کافی نیست؛ موجودی قابل افزودن: {Math.Max(0,product.StockQuantity-existing)}";
+            return false;
+        }
+        if(current is null)_cart.Add(new CartLine
+        {
+            ProductId=product.Id,Name=product.Name,Quantity=quantity,UnitPrice=product.SellingPrice
+        });
+        else current.Quantity+=quantity;
+        UpdateCart();
+        return true;
+    }
+
+    private async void OnOpenAssistantOverviewClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            var due=await _database.GetPendingRemindersAsync();
+            var today=DateTime.Today;
+            var expenses=await _database.GetExpensesTotalAsync(today,today.AddDays(1));
+            var summary=$"هزینه امروز: {Money.Format(expenses)}\n\n"
+                +(due.Count==0?"یادآوری فعالی وجود ندارد.":string.Join("\n",due.Take(12)
+                    .Select(x=>$"{x.Id}. {x.Description} — {x.DueUtc.ToLocalTime():yyyy/MM/dd HH:mm}")));
+            if(due.Count==0)
+            {
+                await DisplayAlert("دفتر دستیار",summary,"باشه");
+                return;
+            }
+            var chosen=await DisplayActionSheet("هزینه و یادآوری‌ها\n"+summary,"بستن",null,
+                due.Take(8).Select(x=>$"انجام شد: {x.Id} - {x.Description}").ToArray());
+            var item=due.Take(8).FirstOrDefault(x=>$"انجام شد: {x.Id} - {x.Description}"==chosen);
+            if(item is not null)
+            {
+                await _database.CompleteReminderAsync(item.Id);
+                SmartAssistantStatus.Text="یادآوری انجام‌شده علامت‌گذاری شد.";
+            }
+        }
+        catch(Exception ex){await DisplayAlert("دفتر دستیار",ex.Message,"باشه");}
+    }
+
     private static string NormalizeDigits(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return string.Empty;
