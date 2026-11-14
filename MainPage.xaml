@@ -45,6 +45,19 @@
             </Grid>
 
             <Button Text="ورود دستی کد / جستجوی نام کالا" Clicked="OnManualSearchClicked" BackgroundColor="#E8EEFF" TextColor="#2457C5" />
+            <Border BackgroundColor="White" Stroke="#C7D2FE" StrokeShape="RoundRectangle 16" Padding="12">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="دستیار فروش و فاکتور گفتاری" FontSize="18" FontAttributes="Bold" TextColor="#172B4D"/>
+                    <Label Text="نمونه: دو تا تن ماهی | قیمت شیر | موجودی برنج | بدهی علی | هزینه ۲۵۰۰۰۰ حمل | یادآوری فردا سفارش کالا" TextColor="#65758B" FontSize="12"/>
+                    <Entry x:Name="SmartCommandEntry" Placeholder="فرمان فارسی را بنویسید یا با صدا بگویید..." TextColor="#172B4D"/>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="🎙️ گفتن فرمان" Clicked="OnVoiceCommandClicked" BackgroundColor="#2457C5" TextColor="White"/>
+                        <Button Grid.Column="1" Text="اجرای فرمان" Clicked="OnExecuteSmartCommandClicked" BackgroundColor="#087F70" TextColor="White"/>
+                    </Grid>
+                    <Button Text="مشاهده یادآوری‌ها و هزینه امروز" Clicked="OnOpenAssistantOverviewClicked" BackgroundColor="#E8EEFF" TextColor="#2457C5"/>
+                    <Label x:Name="SmartAssistantStatus" Text="برای ثبت فاکتور ابتدا کالاها به سبد اضافه می‌شوند؛ ثبت فروش نیازمند تأیید شماست." FontSize="12" TextColor="#425466"/>
+                </VerticalStackLayout>
+            </Border>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                 <Border BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 16" Padding="12">
                     <VerticalStackLayout Spacing="8">
