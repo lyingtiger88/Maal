@@ -272,7 +272,8 @@ public partial class MainPage : ContentPage
         {
             var summary = await _database.GetSummaryAsync(from, to);
             var payments = await _database.GetPaymentSummaryAsync(from, to);
-            ReportLabel.Text = $"{title}\nفروش: {Money.Format(summary.Sales)}\nبهای تمام‌شده: {Money.Format(summary.Cost)}\nسود ناخالص: {Money.Format(summary.GrossProfit)}\nتعداد فاکتور: {ToPersianDigits(summary.InvoiceCount.ToString(CultureInfo.InvariantCulture))}\nپوز: {Money.Format(payments.Pos)}\nنقدی: {Money.Format(payments.Cash)}\nنسیه (طلب فروشگاه): {Money.Format(payments.Credit)}\nمجموع وجه دریافت‌شده: {Money.Format(payments.Received)}";
+            var operatingExpenses = await _database.GetExpensesTotalAsync(from, to);
+            ReportLabel.Text = $"{title}\nفروش: {Money.Format(summary.Sales)}\nبهای تمام‌شده: {Money.Format(summary.Cost)}\nسود ناخالص: {Money.Format(summary.GrossProfit)}\nهزینه‌های ثبت‌شده: {Money.Format(operatingExpenses)}\nمازاد پس از هزینه‌های ثبت‌شده: {Money.Format(summary.GrossProfit-operatingExpenses)}\nتعداد فاکتور: {ToPersianDigits(summary.InvoiceCount.ToString(CultureInfo.InvariantCulture))}\nپوز: {Money.Format(payments.Pos)}\nنقدی: {Money.Format(payments.Cash)}\nنسیه (طلب فروشگاه): {Money.Format(payments.Credit)}\nمجموع وجه دریافت‌شده: {Money.Format(payments.Received)}";
         }
         catch (Exception ex)
         {
