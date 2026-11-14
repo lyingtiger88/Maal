@@ -26,8 +26,6 @@ public static class VoiceInput
             intent.PutExtra(Android.Speech.RecognizerIntent.ExtraLanguageModel,Android.Speech.RecognizerIntent.LanguageModelFreeForm);
             intent.PutExtra(Android.Speech.RecognizerIntent.ExtraLanguage,"fa-IR");
             intent.PutExtra(Android.Speech.RecognizerIntent.ExtraPrompt,"نام و تعداد کالا را بگویید");
-            if(intent.ResolveActivity(activity.PackageManager)==null)
-                throw new NotSupportedException("برنامه تشخیص گفتار روی این گوشی نصب نیست.");
             activity.StartActivityForResult(intent,requestCode);
             return await completion.Task;
         }
