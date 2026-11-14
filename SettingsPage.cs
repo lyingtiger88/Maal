@@ -45,6 +45,30 @@ public sealed class SettingsPage : ContentPage
         };
         var backup = new Button { Text = "پشتیبان‌گیری و بازیابی", BackgroundColor = Color.FromArgb("#334155"), TextColor = Colors.White };
         backup.Clicked += async (_, _) => await Navigation.PushAsync(new BackupPage(db));
+        var exportCatalog = new Button { Text = "ساخت و اشتراک کاتالوگ تک‌صفحه‌ای فروشگاه", BackgroundColor = Color.FromArgb("#2457C5"), TextColor = Colors.White };
+        exportCatalog.Clicked += async (_, _) =>
+        {
+            try
+            {
+                var products = await db.GetProductsAsync();
+                if (products.Count == 0)
+                {
+                    await DisplayAlert("کاتالوگ", "ابتدا چند محصول ثبت کنید.", "باشه");
+                    return;
+                }
+                var approved = await DisplayAlert("خروجی کاتالوگ",
+                    "نام، قیمت، تصویر و وضعیت موجودی کالاها در یک فایل HTML قابل اشتراک قرار می‌گیرند. ادامه می‌دهید؟",
+                    "ساخت کاتالوگ", "انصراف");
+                if (!approved) return;
+                var htmlFile = await StoreCatalogExporter.CreateAsync(storeName.Text ?? "", products);
+                await Share.Default.RequestAsync(new ShareFileRequest
+                {
+                    Title = "اشتراک کاتالوگ فروشگاه",
+                    File = new ShareFile(htmlFile)
+                });
+            }
+            catch (Exception ex) { await DisplayAlert("خطای کاتالوگ", ex.Message, "باشه"); }
+        };
         // Category administration is centralized in the main Settings tab.
         var newCategory = new Entry { Placeholder = "نام دسته‌بندی جدید", TextColor = Colors.Black };
         var categoryPicker = new Picker { Title = "انتخاب دسته‌بندی برای تغییر نام", TextColor = Colors.Black };
@@ -96,6 +120,8 @@ public sealed class SettingsPage : ContentPage
                 new Label { Text = "تنظیمات برنامه", FontSize = 26, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#172B4D") },
                 new Label { Text = "اطلاعات فروشگاه", TextColor = Color.FromArgb("#172B4D"), FontAttributes = FontAttributes.Bold },
                 storeName, currency, theme, save,
+                new Label { Text = "کاتالوگ فروشگاه", TextColor = Color.FromArgb("#172B4D"), FontAttributes = FontAttributes.Bold },
+                exportCatalog,
                 new Label { Text = "مدیریت دسته‌بندی محصولات", FontSize = 20, TextColor = Color.FromArgb("#172B4D"), FontAttributes = FontAttributes.Bold },
                 newCategory, addCategory, categoryPicker, renamedCategory, renameCategory, categoryStatus,
                 new Label { Text = "تنظیمات کاربری", TextColor = Color.FromArgb("#172B4D"), FontAttributes = FontAttributes.Bold },
