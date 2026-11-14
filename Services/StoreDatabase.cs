@@ -41,6 +41,8 @@ public sealed class StoreDatabase
             await _db.CreateTableAsync<CustomerLedgerEntry>();
             await _db.CreateTableAsync<ProductCategory>();
             await _db.CreateTableAsync<StockMovement>();
+            await _db.CreateTableAsync<StoreExpense>();
+            await _db.CreateTableAsync<StoreReminder>();
             foreach (var categoryName in new[] { "کنسروها", "حبوبات", "لبنیات", "نوشیدنی‌ها", "تنقلات", "مواد شوینده", "برنج و غلات", "روغن و چاشنی", "مواد پروتئینی", "بهداشت شخصی" })
             {
                 if (await _db.Table<ProductCategory>().Where(x => x.Name == categoryName).CountAsync() == 0)
@@ -193,6 +195,44 @@ public sealed class StoreDatabase
             }
         }
         finally { Directory.Delete(work, true); }
+    }
+
+    public async Task AddExpenseAsync(decimal amount, string description)
+    {
+        await InitializeAsync();
+        if(amount<=0) throw new ArgumentOutOfRangeException(nameof(amount));
+        await _db.InsertAsync(new StoreExpense {Amount=amount,Description=description.Trim()});
+    }
+
+    public async Task<decimal> GetExpensesTotalAsync(DateTime fromLocal, DateTime toLocal)
+    {
+        await InitializeAsync();
+        var fromUtc=fromLocal.ToUniversalTime();
+        var toUtc=toLocal.ToUniversalTime();
+        var list=await _db.Table<StoreExpense>().Where(x=>x.CreatedUtc>=fromUtc && x.CreatedUtc<toUtc).ToListAsync();
+        return list.Sum(x=>x.Amount);
+    }
+
+    public async Task AddReminderAsync(string description, DateTime dueLocal)
+    {
+        await InitializeAsync();
+        if(string.IsNullOrWhiteSpace(description)) throw new ArgumentException("متن یادآوری الزامی است.");
+        await _db.InsertAsync(new StoreReminder {Description=description.Trim(),DueUtc=dueLocal.ToUniversalTime()});
+    }
+
+    public async Task<List<StoreReminder>> GetPendingRemindersAsync()
+    {
+        await InitializeAsync();
+        return await _db.Table<StoreReminder>().Where(x=>!x.IsCompleted).OrderBy(x=>x.DueUtc).ToListAsync();
+    }
+
+    public async Task CompleteReminderAsync(int id)
+    {
+        await InitializeAsync();
+        var reminder=await _db.FindAsync<StoreReminder>(id);
+        if(reminder is null) return;
+        reminder.IsCompleted=true;
+        await _db.UpdateAsync(reminder);
     }
 
     public async Task<string?> GetSettingAsync(string key)
