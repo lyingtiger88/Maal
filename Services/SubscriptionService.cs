@@ -126,6 +126,8 @@ public sealed class SubscriptionService
 
     private sealed class SubscriptionRecord
     {
+        public SubscriptionRecord() { }
+
         public DateTimeOffset StartedAtUtc { get; set; }
         public DateTimeOffset LastSeenUtc { get; set; }
         public bool IsBlocked { get; set; }
