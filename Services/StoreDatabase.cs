@@ -56,6 +56,7 @@ public sealed class StoreDatabase
             await _db.CreateTableAsync<ShiftDefinition>();
             await _db.CreateTableAsync<ShiftAttendance>();
             await _db.CreateTableAsync<StockMovement>();
+            await _db.CreateTableAsync<ZarrProductSnapshot>();
             await _db.CreateTableAsync<StoreExpense>();
             await _db.CreateTableAsync<StoreReminder>();
             var categorySeed = await _db.Table<AppSetting>()
@@ -292,6 +293,33 @@ public sealed class StoreDatabase
         await EnsureWriteAllowedAsync();
         await InitializeAsync();
         await _db.InsertOrReplaceAsync(new AppSetting { Key = key, Value = value });
+    }
+
+    public async Task ReplaceZarrSnapshotAsync(IReadOnlyList<ZarrProductSnapshot> snapshots)
+    {
+        await EnsureWriteAllowedAsync();
+        await InitializeAsync();
+        await _db.RunInTransactionAsync(connection =>
+        {
+            connection.DeleteAll<ZarrProductSnapshot>();
+            if (snapshots.Count > 0)
+                connection.InsertAll(snapshots);
+        });
+    }
+
+    public async Task<List<ZarrProductSnapshot>> GetZarrSnapshotAsync()
+    {
+        await InitializeAsync();
+        return await _db.Table<ZarrProductSnapshot>()
+            .OrderBy(x => x.Name)
+            .ToListAsync();
+    }
+
+    public async Task ClearZarrSnapshotAsync()
+    {
+        await EnsureWriteAllowedAsync();
+        await InitializeAsync();
+        await _db.DeleteAllAsync<ZarrProductSnapshot>();
     }
 
     public async Task<bool> HasAccountAsync()

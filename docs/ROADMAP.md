@@ -34,6 +34,15 @@
 - [ ] API میزبانی‌شده اختیاری برای همگام‌سازی از راه دور
 - [ ] نمایش وضعیت همگام‌سازی و صف تلاش مجدد در اندروید
 
+## مرحله ۵: اتصال به اکوسیستم زر
+- [x] اتصال امن MAAL به API اکوسیستم زر با کلید مستقل
+- [x] دریافت کاتالوگ کالا و snapshot موجودی یک انبار مشخص
+- [x] نگهداری توکن در SecureStorage و snapshot در SQLite محلی
+- [x] نمایش وضعیت اتصال و آخرین همگام‌سازی در تنظیمات
+- [ ] اتصال کالاهای واردشده به گردش‌کار فروش صندوق
+- [ ] صف آفلاین فروش و ارسال idempotent فروش/مرجوعی به زر
+- [ ] مدیریت ساختار شرکت مادر، شعبه و انبارهای مجاز
+
 ## نکته مهم حسابداری
 گزارش فعلی فقط سود ناخالص را بر اساس قیمت و بهای تمام‌شده ثبت‌شده در زمان فروش نشان می‌دهد. هزینه‌های جاری، بدهی تأمین‌کنندگان، مالیات و مرجوعی‌ها هنوز در محاسبات کامل وارد نشده‌اند؛ بنابراین این گزارش سود خالص یا دفتر حسابداری کامل نیست.
 
@@ -73,6 +82,15 @@
 - [ ] Local network sync service
 - [ ] Optional hosted API for remote sync
 - [ ] Sync status and retry queue in Android
+
+## Milestone 5: Zarr Ecosystem
+- [x] Secure MAAL connection to the Zarr ecosystem API using a dedicated token
+- [x] Read-only product catalog and one-warehouse inventory snapshot
+- [x] Token in platform SecureStorage and snapshot in local SQLite
+- [x] Connection and last-sync status in Settings
+- [ ] Map imported products into the cashier workflow
+- [ ] Offline sales queue and idempotent sales/returns write-back to Zarr
+- [ ] Parent-company, branch and allowed-warehouse management
 
 ## Important accounting note
 The current report shows gross profit based on captured cost and sale price. It does not yet include operating expenses, supplier balances, tax, or returns, so it must not be treated as net profit or a complete accounting ledger.

@@ -17,3 +17,28 @@ public class StockMovement
  public string Destination {get;set;} = "";
  public string Notes {get;set;} = "";
 }
+
+
+[Table("ZarrProductSnapshots")]
+public sealed class ZarrProductSnapshot
+{
+    [PrimaryKey]
+    public string ExternalProductId { get; set; } = string.Empty;
+
+    [Indexed]
+    public string Sku { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
+    public string Barcode { get; set; } = string.Empty;
+    public string UnitName { get; set; } = string.Empty;
+    public decimal SalesPrice { get; set; }
+    public decimal? DefaultPurchasePrice { get; set; }
+    public decimal WarehouseQuantity { get; set; }
+    public decimal MinimumStock { get; set; }
+    public bool IsLowStock { get; set; }
+    public bool IsActive { get; set; }
+    public string CompanyId { get; set; } = string.Empty;
+    public string WarehouseId { get; set; } = string.Empty;
+    public string WarehouseName { get; set; } = string.Empty;
+    public DateTime SyncedAtUtc { get; set; } = DateTime.UtcNow;
+}
