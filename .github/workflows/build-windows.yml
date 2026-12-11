@@ -13,19 +13,16 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: maal-windows-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-windows:
     runs-on: windows-2022
-    timeout-minutes: 90
-    concurrency:
-      group: maal-windows-${{ github.ref }}-${{ matrix.configuration }}
-      cancel-in-progress: true
-    strategy:
-      fail-fast: false
-      matrix:
-        configuration: [Debug, Release]
+    timeout-minutes: 120
 
     steps:
       - name: Checkout
@@ -36,8 +33,11 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Verify pinned SDK
-        run: dotnet --version
+      - name: Verify build tools
+        shell: pwsh
+        run: |
+          dotnet --version
+          gh --version
 
       - name: Install MAUI Windows workload
         run: dotnet workload install maui-windows
@@ -45,20 +45,51 @@ jobs:
       - name: Restore Windows target
         run: dotnet restore AdvancedShoppingApp.csproj -p:TargetFrameworks=net10.0-windows10.0.19041.0 -r win-x64
 
-      - name: Publish Windows x64
+      - name: Publish Debug x64
         shell: pwsh
         run: |
-          $output = "artifacts/MAAL-Windows-${{ matrix.configuration }}-x64"
-          dotnet publish AdvancedShoppingApp.csproj -f net10.0-windows10.0.19041.0 -p:TargetFrameworks=net10.0-windows10.0.19041.0 -c ${{ matrix.configuration }} -r win-x64 --self-contained true --no-restore -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -p:PublishReadyToRun=false -o $output
+          $output = "artifacts/MAAL-Windows-Debug-x64"
+          dotnet publish AdvancedShoppingApp.csproj -f net10.0-windows10.0.19041.0 -p:TargetFrameworks=net10.0-windows10.0.19041.0 -c Debug -r win-x64 --self-contained true --no-restore -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -p:PublishReadyToRun=false -o $output
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (-not (Test-Path $output)) { throw "Publish output folder was not created." }
-          if (-not (Get-ChildItem $output -File -Recurse | Select-Object -First 1)) { throw "Publish output is empty." }
-          Compress-Archive -Path "$output/*" -DestinationPath "artifacts/MAAL-Windows-${{ matrix.configuration }}-x64.zip" -Force
+          if (-not (Test-Path "$output/MAAL.exe")) { throw "Debug MAAL.exe is missing." }
+          if ((Get-Item "$output/MAAL.exe").Length -le 0) { throw "Debug MAAL.exe is empty." }
+          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+          Compress-Archive -Path "$output/*" -DestinationPath "artifacts/MAAL-Windows-Debug-x64.zip" -Force
+          $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path "artifacts/MAAL-Windows-Debug-x64.zip"))
+          try {
+            if (-not ($zip.Entries | Where-Object { $_.FullName -eq "MAAL.exe" })) { throw "Debug ZIP does not contain MAAL.exe." }
+          } finally { $zip.Dispose() }
 
-      - name: Upload Windows build
-        uses: actions/upload-artifact@v4
-        with:
-          name: MAAL-Windows-${{ matrix.configuration }}-x64
-          path: artifacts/MAAL-Windows-${{ matrix.configuration }}-x64.zip
-          if-no-files-found: error
-          retention-days: 14
+      - name: Publish Release x64
+        shell: pwsh
+        run: |
+          $output = "artifacts/MAAL-Windows-Release-x64"
+          dotnet publish AdvancedShoppingApp.csproj -f net10.0-windows10.0.19041.0 -p:TargetFrameworks=net10.0-windows10.0.19041.0 -c Release -r win-x64 --self-contained true --no-restore -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -p:PublishReadyToRun=false -o $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "$output/MAAL.exe")) { throw "Release MAAL.exe is missing." }
+          if ((Get-Item "$output/MAAL.exe").Length -le 0) { throw "Release MAAL.exe is empty." }
+          Compress-Archive -Path "$output/*" -DestinationPath "artifacts/MAAL-Windows-Release-x64.zip" -Force
+          $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path "artifacts/MAAL-Windows-Release-x64.zip"))
+          try {
+            if (-not ($zip.Entries | Where-Object { $_.FullName -eq "MAAL.exe" })) { throw "Release ZIP does not contain MAAL.exe." }
+          } finally { $zip.Dispose() }
+
+      - name: Publish private prerelease with Windows installers
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "maal-windows-${{ github.run_number }}-${{ github.run_attempt }}"
+          $debugZip = "artifacts/MAAL-Windows-Debug-x64.zip"
+          $releaseZip = "artifacts/MAAL-Windows-Release-x64.zip"
+          if (-not (Test-Path $debugZip) -or -not (Test-Path $releaseZip)) {
+            throw "One or more Windows packages are missing."
+          }
+          gh release create $tag "$debugZip#MAAL Windows Debug x64 (5-minute test)" "$releaseZip#MAAL Windows Release x64 (40-day trial)" --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title "MAAL Windows build #${{ github.run_number }}" --notes "Automated private Windows x64 build. Debug: five-minute test mode. Release: forty-day trial mode. Both packages are self-contained."
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Print download page
+        shell: pwsh
+        run: |
+          $tag = "maal-windows-${{ github.run_number }}-${{ github.run_attempt }}"
+          "Download page: https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$tag" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY
