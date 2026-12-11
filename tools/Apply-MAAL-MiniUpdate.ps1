@@ -63,6 +63,12 @@ try {
         Write-Host "نسخه نصب‌شده قدیمی است؛ سازگاری فایل‌های پایه با هش بررسی می‌شود." -ForegroundColor Yellow
     }
 
+    if (-not [string]::IsNullOrWhiteSpace([string]$manifest.baseExeSha256)) {
+        if ((Get-Sha256 $exePath) -ne ([string]$manifest.baseExeSha256).ToLowerInvariant()) {
+            throw "این بسته برای فایل اجرایی نسخه دیگری ساخته شده است. نسخه کامل MAAL را نصب کنید."
+        }
+    }
+
     $files = @($manifest.files)
     $deleteFiles = @($manifest.deleteFiles)
 
