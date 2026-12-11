@@ -5,11 +5,12 @@
     <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('osx'))">net10.0-android;net10.0-ios</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <RootNamespace>AdvancedShoppingApp</RootNamespace>
+    <AssemblyName>MAAL</AssemblyName>
     <UseMaui>true</UseMaui>
     <SingleProject>true</SingleProject>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <ApplicationTitle>مال</ApplicationTitle>
+    <ApplicationTitle>مال | MAAL</ApplicationTitle>
     <ApplicationId>com.bdfar.advancedshoppingapp</ApplicationId>
     <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
     <ApplicationVersion>2</ApplicationVersion>
