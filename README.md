@@ -72,6 +72,10 @@ dotnet build -f net10.0-android
 
 دستورها به نصب بودن SDK، workloadها و ابزارهای پلتفرم وابسته‌اند. بیلد خودکار در GitHub Actions نیز تنظیم شده است؛ پس از موفقیت اجرای workflow ویندوز، فایل‌های MAAL-Windows-Debug-x64 و MAAL-Windows-Release-x64 را از بخش Actions → اجرای Build MAAL for Windows → Artifacts دریافت کنید. نسخه Debug دارای مهلت پنج‌دقیقه‌ای آزمایشی است؛ نسخه Release مهلت چهل‌روزه دارد. APK اندروید نیز از workflow جداگانه Build Android APK دریافت می‌شود.
 
+## به‌روزرسانی کم‌حجم ویندوز
+
+از بیلدهای جدید، در صورت کوچک‌تر بودن اختلاف فایل‌ها، کنار بسته کامل یک فایل `MAAL-Windows-MiniUpdate.zip` نیز منتشر می‌شود. این بسته فقط فایل‌های تغییرکرده را دارد. برای راهنما و محدودیت سازگاری، [راهنمای Mini Update](docs/MINI-UPDATES.md) را ببینید.
+
 ## نقشه راه
 برای جزئیات مرحله‌های توسعه، فایل [نقشه راه](docs/ROADMAP.md) را ببینید. چک‌لیست آزمون دستی در [راهنمای آزمون](docs/TESTING.md) قرار دارد.
 
