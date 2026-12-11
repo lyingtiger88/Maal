@@ -443,6 +443,15 @@ public sealed class StoreDatabase
             .FirstOrDefaultAsync();
     }
 
+    public async Task<List<ShiftAttendance>> GetOpenShiftAttendancesAsync()
+    {
+        await InitializeAsync();
+        return await _db.Table<ShiftAttendance>()
+            .Where(x => x.EndedAtLocal == null)
+            .OrderByDescending(x => x.StartedAtLocal)
+            .ToListAsync();
+    }
+
     public async Task<List<ShiftAttendance>> GetShiftAttendancesAsync(int limit = 250)
     {
         await InitializeAsync();
