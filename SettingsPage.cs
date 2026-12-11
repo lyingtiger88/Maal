@@ -11,6 +11,9 @@ public sealed class SettingsPage : ContentPage
         FlowDirection = FlowDirection.RightToLeft;
         BackgroundColor = Color.FromArgb("#F4F7FB");
         var storeName = new Entry { Placeholder = "نام فروشگاه", TextColor = Colors.Black };
+        var cashierName = new Entry { Placeholder = "نام صندوقدار (اختیاری)", TextColor = Colors.Black };
+        var cashierShift = new Entry { Placeholder = "شیفت و شماره صندوق (مثلاً شیفت صبح • صندوق ۱)", TextColor = Colors.Black };
+        var taxRate = new Entry { Placeholder = "نرخ مالیات بر ارزش افزوده (درصد)", Text = "0", Keyboard = Keyboard.Numeric, TextColor = Colors.Black };
         var currency = new Picker { Title = "واحد پول", TextColor = Colors.Black, TitleColor = Colors.Gray };
         currency.Items.Add("تومان");
         currency.Items.Add("ریال");
@@ -22,7 +25,21 @@ public sealed class SettingsPage : ContentPage
         var save = new Button { Text = "ذخیره تنظیمات", BackgroundColor = Color.FromArgb("#087F70"), TextColor = Colors.White };
         save.Clicked += async (_, _) =>
         {
+            var normalizedTax = (taxRate.Text ?? "0").Trim()
+                .Replace('۰', '0').Replace('۱', '1').Replace('۲', '2').Replace('۳', '3')
+                .Replace('۴', '4').Replace('۵', '5').Replace('۶', '6').Replace('۷', '7')
+                .Replace('۸', '8').Replace('۹', '9').Replace('٫', '.').Replace('٬', ',');
+            if (!decimal.TryParse(normalizedTax, System.Globalization.NumberStyles.Number,
+                    System.Globalization.CultureInfo.InvariantCulture, out var taxPercent) ||
+                taxPercent < 0 || taxPercent > 100)
+            {
+                await DisplayAlert("نرخ مالیات", "نرخ مالیات باید عددی بین صفر تا صد باشد.", "باشه");
+                return;
+            }
             await db.SetSettingAsync("ui.storeName", storeName.Text?.Trim() ?? "");
+            await db.SetSettingAsync("ui.cashierName", cashierName.Text?.Trim() ?? "");
+            await db.SetSettingAsync("ui.cashierShift", cashierShift.Text?.Trim() ?? "");
+            await db.SetSettingAsync("sales.taxRatePercent", taxPercent.ToString(System.Globalization.CultureInfo.InvariantCulture));
             await db.SetSettingAsync("ui.currency", currency.SelectedItem?.ToString() ?? "تومان");
             await db.SetSettingAsync("ui.theme", theme.SelectedItem?.ToString() ?? "روشن");
             // Default light theme keeps the existing fixed-color layouts readable.
@@ -119,7 +136,9 @@ public sealed class SettingsPage : ContentPage
             Children = {
                 new Label { Text = "تنظیمات برنامه", FontSize = 26, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#172B4D") },
                 new Label { Text = "اطلاعات فروشگاه", TextColor = Color.FromArgb("#172B4D"), FontAttributes = FontAttributes.Bold },
-                storeName, currency, theme, save,
+                storeName, cashierName, cashierShift,
+                new Label { Text = "مالیات فروش", TextColor = Color.FromArgb("#172B4D"), FontAttributes = FontAttributes.Bold },
+                taxRate, currency, theme, save,
                 new Label { Text = "کاتالوگ فروشگاه", TextColor = Color.FromArgb("#172B4D"), FontAttributes = FontAttributes.Bold },
                 exportCatalog,
                 new Label { Text = "مدیریت دسته‌بندی محصولات", FontSize = 20, TextColor = Color.FromArgb("#172B4D"), FontAttributes = FontAttributes.Bold },
@@ -132,6 +151,9 @@ public sealed class SettingsPage : ContentPage
         async Task LoadAsync()
         {
             storeName.Text = await db.GetSettingAsync("ui.storeName") ?? "";
+            cashierName.Text = await db.GetSettingAsync("ui.cashierName") ?? "";
+            cashierShift.Text = await db.GetSettingAsync("ui.cashierShift") ?? "";
+            taxRate.Text = await db.GetSettingAsync("sales.taxRatePercent") ?? "0";
             currency.SelectedIndex = (await db.GetSettingAsync("ui.currency")) == "ریال" ? 1 : 0;
             Money.SetUnit(currency.SelectedItem?.ToString());
             var t = await db.GetSettingAsync("ui.theme");
