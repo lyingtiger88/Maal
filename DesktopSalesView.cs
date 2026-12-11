@@ -116,10 +116,12 @@ public sealed class DesktopSalesView : ContentView
             _categories = await _database.GetCategoriesAsync();
             _customers = await _database.GetCustomersAsync();
             _taxRate = ParseRate(await _database.GetSettingAsync("sales.taxRatePercent"));
-            _customerPicker.ItemsSource = _customers;
-
             if (_activeCustomer is not null)
                 _activeCustomer = _customers.FirstOrDefault(x => x.Id == _activeCustomer.Id);
+            _syncingCustomerPicker = true;
+            _customerPicker.ItemsSource = _customers;
+            _customerPicker.SelectedItem = _activeCustomer;
+            _syncingCustomerPicker = false;
 
             await RefreshQueueAsync();
             BuildCategories();
@@ -733,10 +735,18 @@ public sealed class DesktopSalesView : ContentView
     {
         try
         {
-            _allProducts = await _database.GetProductsAsync(_search.Text);
-            _products = _selectedCategory == "همه محصولات"
+            _allProducts = await _database.GetProductsAsync();
+            var term = _search.Text?.Trim() ?? string.Empty;
+            var matching = term.Length == 0
                 ? _allProducts
-                : _allProducts.Where(x => x.Category == _selectedCategory).ToList();
+                : _allProducts.Where(p =>
+                    p.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                    p.Sku.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                    p.Barcode.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                    p.QrCode.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+            _products = _selectedCategory == "همه محصولات"
+                ? matching
+                : matching.Where(x => x.Category == _selectedCategory).ToList();
             _productsView.ItemsSource = _products;
             _productCount.Text = $"{ToPersianDigits(_products.Count.ToString(CultureInfo.InvariantCulture))} کالا";
         }
