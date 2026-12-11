@@ -1,6 +1,6 @@
 using SQLite;
 
-namespace AdvancedShoppingApp.Models;
+namespace Maal.Models;
 
 [Table("Products")]
 public class Product
