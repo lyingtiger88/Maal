@@ -2,6 +2,7 @@ using AdvancedShoppingApp.Models;
 using SQLite;
 using System.Security.Cryptography;
 using System.IO.Compression;
+using System.Globalization;
 
 namespace AdvancedShoppingApp.Services;
 
@@ -52,6 +53,8 @@ public sealed class StoreDatabase
             await _db.CreateTableAsync<CustomerQueueEntry>();
             await _db.CreateTableAsync<CustomerLedgerEntry>();
             await _db.CreateTableAsync<ProductCategory>();
+            await _db.CreateTableAsync<ShiftDefinition>();
+            await _db.CreateTableAsync<ShiftAttendance>();
             await _db.CreateTableAsync<StockMovement>();
             await _db.CreateTableAsync<StoreExpense>();
             await _db.CreateTableAsync<StoreReminder>();
@@ -60,6 +63,17 @@ public sealed class StoreDatabase
                 if (await _db.Table<ProductCategory>().Where(x => x.Name == categoryName).CountAsync() == 0)
                     await _db.InsertAsync(new ProductCategory { Name = categoryName });
             }
+
+            if (await _db.Table<ShiftDefinition>().CountAsync() == 0)
+            {
+                await _db.InsertAllAsync(new[]
+                {
+                    new ShiftDefinition { Name = "شیفت صبح", StartTime = "08:00", EndTime = "16:00" },
+                    new ShiftDefinition { Name = "شیفت عصر", StartTime = "16:00", EndTime = "00:00" },
+                    new ShiftDefinition { Name = "شیفت شب", StartTime = "00:00", EndTime = "08:00" }
+                });
+            }
+
             _initialized = true;
         }
         finally { _initLock.Release(); }
@@ -333,6 +347,172 @@ public sealed class StoreDatabase
             cat.Name=newName;conn.Update(cat);
             foreach(var p in conn.Table<Product>().Where(x=>x.Category==oldName).ToList()) {p.Category=newName;conn.Update(p);}
         });
+    }
+
+    public async Task DeleteCategoryAsync(int id)
+    {
+        await EnsureWriteAllowedAsync();
+        await InitializeAsync();
+        var category = await _db.FindAsync<ProductCategory>(id)
+            ?? throw new InvalidOperationException("دسته‌بندی پیدا نشد.");
+
+        // Keep products and sales intact; products in this category become uncategorized.
+        await _db.RunInTransactionAsync(conn =>
+        {
+            foreach (var product in conn.Table<Product>().Where(x => x.Category == category.Name).ToList())
+            {
+                product.Category = string.Empty;
+                product.UpdatedAtUtc = DateTime.UtcNow;
+                conn.Update(product);
+            }
+            conn.Delete(category);
+        });
+    }
+
+    public async Task<List<ShiftDefinition>> GetShiftDefinitionsAsync()
+    {
+        await InitializeAsync();
+        return await _db.Table<ShiftDefinition>()
+            .Where(x => x.IsActive)
+            .OrderBy(x => x.StartTime)
+            .ToListAsync();
+    }
+
+    public async Task<int> SaveShiftDefinitionAsync(ShiftDefinition shift)
+    {
+        await EnsureWriteAllowedAsync();
+        await InitializeAsync();
+
+        shift.Name = shift.Name?.Trim() ?? string.Empty;
+        shift.StartTime = NormalizeShiftTime(shift.StartTime);
+        shift.EndTime = NormalizeShiftTime(shift.EndTime);
+
+        if (shift.Name.Length == 0)
+            throw new ArgumentException("نام شیفت الزامی است.");
+        if (shift.StartTime == shift.EndTime)
+            throw new ArgumentException("ساعت شروع و پایان شیفت نمی‌تواند یکسان باشد.");
+        if (shift.HourlyWage < 0)
+            throw new ArgumentOutOfRangeException(nameof(shift.HourlyWage), "دستمزد ساعتی نمی‌تواند منفی باشد.");
+
+        var duplicate = await _db.Table<ShiftDefinition>()
+            .Where(x => x.Name == shift.Name && x.Id != shift.Id)
+            .CountAsync();
+        if (duplicate > 0)
+            throw new InvalidOperationException("نام این شیفت قبلاً ثبت شده است.");
+
+        if (shift.Id == 0)
+        {
+            shift.IsActive = true;
+            return await _db.InsertAsync(shift);
+        }
+
+        var existing = await _db.FindAsync<ShiftDefinition>(shift.Id)
+            ?? throw new InvalidOperationException("شیفت موردنظر پیدا نشد.");
+        existing.Name = shift.Name;
+        existing.StartTime = shift.StartTime;
+        existing.EndTime = shift.EndTime;
+        existing.HourlyWage = shift.HourlyWage;
+        existing.IsActive = true;
+        await _db.UpdateAsync(existing);
+        return existing.Id;
+    }
+
+    public async Task DeleteShiftDefinitionAsync(int id)
+    {
+        await EnsureWriteAllowedAsync();
+        await InitializeAsync();
+        var shift = await _db.FindAsync<ShiftDefinition>(id)
+            ?? throw new InvalidOperationException("شیفت موردنظر پیدا نشد.");
+
+        var openAttendance = await _db.Table<ShiftAttendance>()
+            .Where(x => x.ShiftDefinitionId == id && x.EndedAtLocal == null)
+            .CountAsync();
+        if (openAttendance > 0)
+            throw new InvalidOperationException("این شیفت در حال اجراست. ابتدا پایان شیفت را ثبت کنید.");
+
+        // Attendance rows keep a snapshot of the shift name, times and wage.
+        await _db.DeleteAsync(shift);
+    }
+
+    public async Task<ShiftAttendance?> GetOpenShiftAttendanceAsync()
+    {
+        await InitializeAsync();
+        return await _db.Table<ShiftAttendance>()
+            .Where(x => x.EndedAtLocal == null)
+            .OrderByDescending(x => x.StartedAtLocal)
+            .FirstOrDefaultAsync();
+    }
+
+    public async Task<List<ShiftAttendance>> GetShiftAttendancesAsync(int limit = 250)
+    {
+        await InitializeAsync();
+        limit = Math.Clamp(limit, 1, 2000);
+        return await _db.Table<ShiftAttendance>()
+            .OrderByDescending(x => x.StartedAtLocal)
+            .Take(limit)
+            .ToListAsync();
+    }
+
+    public async Task<int> StartShiftAsync(int shiftId, string employeeName)
+    {
+        await EnsureWriteAllowedAsync();
+        await InitializeAsync();
+        employeeName = employeeName?.Trim() ?? string.Empty;
+        if (employeeName.Length == 0)
+            throw new ArgumentException("نام صندوقدار یا کارمند را وارد کنید.");
+
+        var shift = await _db.FindAsync<ShiftDefinition>(shiftId);
+        if (shift is null || !shift.IsActive)
+            throw new InvalidOperationException("شیفت انتخاب‌شده فعال نیست.");
+
+        var open = await _db.Table<ShiftAttendance>()
+            .Where(x => x.EndedAtLocal == null && x.EmployeeName == employeeName)
+            .FirstOrDefaultAsync();
+        if (open is not null)
+            throw new InvalidOperationException("برای این کارمند یک شیفت باز وجود دارد. ابتدا آن را ببندید.");
+
+        return await _db.InsertAsync(new ShiftAttendance
+        {
+            ShiftDefinitionId = shift.Id,
+            ShiftName = shift.Name,
+            PlannedStartTime = shift.StartTime,
+            PlannedEndTime = shift.EndTime,
+            EmployeeName = employeeName,
+            StartedAtLocal = DateTime.Now,
+            HourlyWage = shift.HourlyWage
+        });
+    }
+
+    public async Task<ShiftAttendance> EndShiftAsync(int attendanceId)
+    {
+        await EnsureWriteAllowedAsync();
+        await InitializeAsync();
+        var attendance = await _db.FindAsync<ShiftAttendance>(attendanceId)
+            ?? throw new InvalidOperationException("رکورد شیفت پیدا نشد.");
+        if (attendance.EndedAtLocal.HasValue)
+            throw new InvalidOperationException("این شیفت قبلاً بسته شده است.");
+
+        var endedAt = DateTime.Now;
+        var workedMinutes = Math.Max(0, (int)Math.Round(
+            (endedAt - attendance.StartedAtLocal).TotalMinutes,
+            MidpointRounding.AwayFromZero));
+
+        attendance.EndedAtLocal = endedAt;
+        attendance.WorkedMinutes = workedMinutes;
+        attendance.WageAmount = decimal.Round(
+            attendance.HourlyWage * workedMinutes / 60m,
+            2,
+            MidpointRounding.AwayFromZero);
+        await _db.UpdateAsync(attendance);
+        return attendance;
+    }
+
+    private static string NormalizeShiftTime(string? value)
+    {
+        if (!TimeSpan.TryParse(value, CultureInfo.InvariantCulture, out var time) ||
+            time < TimeSpan.Zero || time >= TimeSpan.FromDays(1))
+            throw new ArgumentException("ساعت شیفت معتبر نیست.");
+        return time.ToString(@"hh\:mm", CultureInfo.InvariantCulture);
     }
     public async Task RecordStockMovementAsync(int productId,string type,int quantity,string destination,string notes)
     {
