@@ -17,7 +17,7 @@ public partial class App : Application
                 var complete = await db.GetSettingAsync("startup.completed");
                 var subscription = await subscriptionService.GetStatusAsync();
                 var startPage = complete == "true"
-                    ? (Page)new AppTabsPage(db, sales)
+                    ? CreateHomePage(db, sales)
                     : new NavigationPage(new WelcomePage(db, sales));
 
                 MainThread.BeginInvokeOnMainThread(() =>
@@ -55,3 +55,13 @@ public partial class App : Application
         }
     }
 }
+
+
+    public static Page CreateHomePage(StoreDatabase database, MainPage mobileSales)
+    {
+#if WINDOWS
+        return new NavigationPage(new DesktopDashboardPage(database, mobileSales));
+#else
+        return new AppTabsPage(database, mobileSales);
+#endif
+    }
