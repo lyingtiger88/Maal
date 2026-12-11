@@ -125,6 +125,8 @@ jobs:
             Expand-Archive -LiteralPath $previousZip -DestinationPath $previousRoot -Force
 
             $currentRoot = "artifacts/MAAL-Windows-Release-x64"
+            $previousRootFull = [IO.Path]::GetFullPath($previousRoot).TrimEnd('\') + '\'
+            $currentRootFull = [IO.Path]::GetFullPath($currentRoot).TrimEnd('\') + '\'
             if (-not (Test-Path "$previousRoot/MAAL.exe") -or -not (Test-Path "$currentRoot/MAAL.exe")) {
               throw "Previous or current package does not contain MAAL.exe at its root."
             }
@@ -148,7 +150,7 @@ jobs:
             $previousByPath = @{}
             $previousFiles = Get-ChildItem -LiteralPath $previousRoot -File -Recurse
             foreach ($file in $previousFiles) {
-              $relative = $file.FullName.Substring($previousRoot.Length).TrimStart([char[]]@('\','/')).Replace('\','/')
+              $relative = $file.FullName.Substring($previousRootFull.Length).TrimStart([char[]]@('\','/')).Replace('\','/')
               $previousByPath[$relative] = $file
             }
 
@@ -156,7 +158,7 @@ jobs:
             $fileEntries = New-Object 'System.Collections.Generic.List[object]'
             $currentFiles = Get-ChildItem -LiteralPath $currentRoot -File -Recurse
             foreach ($file in $currentFiles) {
-              $relative = $file.FullName.Substring($currentRoot.Length).TrimStart([char[]]@('\','/')).Replace('\','/')
+              $relative = $file.FullName.Substring($currentRootFull.Length).TrimStart([char[]]@('\','/')).Replace('\','/')
               [void]$currentPaths.Add($relative)
               $newHash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
               $baseHash = $null
@@ -198,6 +200,7 @@ jobs:
               product = "MAAL"
               baseVersion = $baseVersion
               baseReleaseTag = $previousRelease.tagName
+              baseExeSha256 = (Get-FileHash -LiteralPath "$previousRoot/MAAL.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
               targetVersion = $targetVersion
               targetBuild = [int]"${{ github.run_number }}"
               createdAtUtc = (Get-Date).ToUniversalTime().ToString("o")
@@ -223,6 +226,24 @@ jobs:
             Write-Warning "Mini update was skipped: $($_.Exception.Message)"
             "created=false" >> $env:GITHUB_OUTPUT
           }
+
+
+      - name: Test differential mini update
+        if: steps.mini_update.outputs.created == 'true'
+        shell: pwsh
+        run: |
+          $testRoot = "artifacts/mini-update-test-install"
+          if (Test-Path $testRoot) { Remove-Item $testRoot -Recurse -Force }
+          Expand-Archive -LiteralPath "artifacts/previous-release/MAAL-Windows-Release-x64.zip" -DestinationPath $testRoot -Force
+          Expand-Archive -LiteralPath "artifacts/MAAL-Windows-MiniUpdate.zip" -DestinationPath $testRoot -Force
+          $powershellExe = Join-Path $PSHOME "pwsh.exe"
+          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File "$testRoot/Apply-MAAL-MiniUpdate.ps1"
+          if ($LASTEXITCODE -ne 0) { throw "Mini updater self-test failed." }
+          $installed = Get-Content -LiteralPath "$testRoot/version.json" -Raw | ConvertFrom-Json
+          if ($installed.version -ne "0.1.${{ github.run_number }}") {
+            throw "Mini updater installed an unexpected version: $($installed.version)"
+          }
+          "Mini updater self-test passed for version $($installed.version)." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
       - name: Publish private prerelease with Windows installers
         shell: pwsh
