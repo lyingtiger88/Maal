@@ -9,15 +9,19 @@ public sealed class StoreDatabase
 {
     private SQLiteAsyncConnection _db;
     private readonly string _dbPath;
+    private readonly SubscriptionService _subscriptionService;
     private readonly SemaphoreSlim _backupLock = new(1, 1);
     private readonly SemaphoreSlim _initLock = new(1, 1);
     private bool _initialized;
 
-    public StoreDatabase()
+    public StoreDatabase(SubscriptionService subscriptionService)
     {
+        _subscriptionService = subscriptionService;
         _dbPath = Path.Combine(FileSystem.AppDataDirectory, "advancedshoppingapp.db3");
         _db = new SQLiteAsyncConnection(_dbPath);
     }
+
+    private Task EnsureWriteAllowedAsync() => _subscriptionService.EnsureCanWriteAsync();
 
     public async Task InitializeAsync()
     {
@@ -93,6 +97,7 @@ public sealed class StoreDatabase
 
     public async Task RestoreBackupAsync(string sourceFile)
     {
+        await EnsureWriteAllowedAsync();
         if (!File.Exists(sourceFile)) throw new FileNotFoundException("فایل پشتیبان یافت نشد.");
         await _backupLock.WaitAsync();
         try
@@ -160,6 +165,7 @@ public sealed class StoreDatabase
 
     public async Task RestoreFullBackupAsync(string source)
     {
+        await EnsureWriteAllowedAsync();
         if (!source.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
         {
             await RestoreBackupAsync(source);
@@ -199,6 +205,7 @@ public sealed class StoreDatabase
 
     public async Task AddExpenseAsync(decimal amount, string description)
     {
+        await EnsureWriteAllowedAsync();
         await InitializeAsync();
         if(amount<=0) throw new ArgumentOutOfRangeException(nameof(amount));
         await _db.InsertAsync(new StoreExpense {Amount=amount,Description=description.Trim()});
@@ -215,6 +222,7 @@ public sealed class StoreDatabase
 
     public async Task AddReminderAsync(string description, DateTime dueLocal)
     {
+        await EnsureWriteAllowedAsync();
         await InitializeAsync();
         if(string.IsNullOrWhiteSpace(description)) throw new ArgumentException("متن یادآوری الزامی است.");
         await _db.InsertAsync(new StoreReminder {Description=description.Trim(),DueUtc=dueLocal.ToUniversalTime()});
@@ -228,6 +236,7 @@ public sealed class StoreDatabase
 
     public async Task CompleteReminderAsync(int id)
     {
+        await EnsureWriteAllowedAsync();
         await InitializeAsync();
         var reminder=await _db.FindAsync<StoreReminder>(id);
         if(reminder is null) return;
@@ -243,6 +252,7 @@ public sealed class StoreDatabase
 
     public async Task SetSettingAsync(string key, string value)
     {
+        await EnsureWriteAllowedAsync();
         await InitializeAsync();
         await _db.InsertOrReplaceAsync(new AppSetting { Key = key, Value = value });
     }
@@ -255,6 +265,7 @@ public sealed class StoreDatabase
 
     public async Task CreateLocalAccountAsync(string username, string displayName, string password)
     {
+        await EnsureWriteAllowedAsync();
         await InitializeAsync();
         username = username.Trim().ToLowerInvariant();
         if (username.Length < 3 || password.Length < 8)
@@ -291,6 +302,7 @@ public sealed class StoreDatabase
     }
     public async Task AddCategoryAsync(string name)
     {
+        await EnsureWriteAllowedAsync();
         await InitializeAsync();
         name=name.Trim();
         if (name.Length==0) throw new ArgumentException("نام دسته الزامی است.");
@@ -300,6 +312,7 @@ public sealed class StoreDatabase
     }
     public async Task RenameCategoryAsync(int id,string newName)
     {
+        await EnsureWriteAllowedAsync();
         await InitializeAsync();
         newName=newName.Trim();
         if(newName.Length==0) throw new ArgumentException("نام دسته الزامی است.");
@@ -314,6 +327,7 @@ public sealed class StoreDatabase
     }
     public async Task RecordStockMovementAsync(int productId,string type,int quantity,string destination,string notes)
     {
+        await EnsureWriteAllowedAsync();
         await InitializeAsync();
         if(quantity<=0) throw new ArgumentException("تعداد باید مثبت باشد.");
         if(type is not ("Transfer" or "Damage" or "Return" or "Restock")) throw new ArgumentException("نوع عملیات نامعتبر است.");
@@ -346,6 +360,7 @@ public sealed class StoreDatabase
 
     public async Task<int> SaveProductAsync(Product product)
     {
+        await EnsureWriteAllowedAsync();
         await InitializeAsync();
         product.UpdatedAtUtc = DateTime.UtcNow;
         if (product.Id == 0)
@@ -368,6 +383,7 @@ public sealed class StoreDatabase
     public async Task<Sale> CompleteSaleAsync(Product product, int quantity, decimal? finalUnitPrice = null,
         decimal discount = 0, string paymentMethod = "Cash")
     {
+        await EnsureWriteAllowedAsync();
         await InitializeAsync();
         if (quantity <= 0) throw new ArgumentOutOfRangeException(nameof(quantity), "Quantity must be positive.");
         if (product.StockQuantity < quantity) throw new InvalidOperationException("Insufficient stock.");
@@ -411,6 +427,7 @@ public sealed class StoreDatabase
 
     public async Task<Sale> CompleteCartAsync(IReadOnlyList<CartLine> lines, string paymentMethod = "POS", int? customerId = null)
     {
+        await EnsureWriteAllowedAsync();
         await InitializeAsync();
         if (lines.Count == 0) throw new InvalidOperationException("سبد خرید خالی است.");
         if (paymentMethod == "Credit" && customerId is null) throw new InvalidOperationException("برای فروش نسیه، مشتری انتخاب کنید.");
@@ -464,6 +481,7 @@ public sealed class StoreDatabase
 
     public async Task<int> SaveCustomerAsync(Customer customer)
     {
+        await EnsureWriteAllowedAsync();
         await InitializeAsync();
         if (string.IsNullOrWhiteSpace(customer.Name)) throw new ArgumentException("نام مشتری الزامی است.");
         return customer.Id==0 ? await _db.InsertAsync(customer) : await _db.UpdateAsync(customer);
@@ -480,6 +498,7 @@ public sealed class StoreDatabase
     }
     public async Task AddCustomerLedgerEntryAsync(int customerId, decimal amount, string description)
     {
+        await EnsureWriteAllowedAsync();
         await InitializeAsync();
         if (amount==0) throw new ArgumentException("مبلغ نباید صفر باشد.");
         if (await _db.FindAsync<Customer>(customerId) is null) throw new InvalidOperationException("مشتری یافت نشد.");
