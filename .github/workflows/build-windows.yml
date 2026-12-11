@@ -8,6 +8,7 @@ on:
       - '**.cs'
       - '**.xaml'
       - '**.csproj'
+      - 'global.json'
       - '.github/workflows/build-windows.yml'
   workflow_dispatch:
 
@@ -18,6 +19,9 @@ jobs:
   build-windows:
     runs-on: windows-2022
     timeout-minutes: 90
+    concurrency:
+      group: maal-windows-${{ github.ref }}-${{ matrix.configuration }}
+      cancel-in-progress: true
     strategy:
       fail-fast: false
       matrix:
@@ -27,22 +31,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup .NET 9
+      - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '9.0.x'
+          dotnet-version: '10.0.x'
 
-      - name: Install MAUI Windows and Android workloads
-        run: dotnet workload install maui-windows maui-android
+      - name: Verify pinned SDK
+        run: dotnet --version
 
-      - name: Restore
-        run: dotnet restore AdvancedShoppingApp.csproj
+      - name: Install MAUI Windows workload
+        run: dotnet workload install maui-windows
+
+      - name: Restore Windows target
+        run: dotnet restore AdvancedShoppingApp.csproj -p:TargetFrameworks=net10.0-windows10.0.19041.0 -r win-x64
 
       - name: Publish Windows x64
         shell: pwsh
         run: |
           $output = "artifacts/MAAL-Windows-${{ matrix.configuration }}-x64"
-          dotnet publish AdvancedShoppingApp.csproj -f net9.0-windows10.0.19041.0 -c ${{ matrix.configuration }} -r win-x64 --self-contained true -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -o $output
+          dotnet publish AdvancedShoppingApp.csproj -f net10.0-windows10.0.19041.0 -p:TargetFrameworks=net10.0-windows10.0.19041.0 -c ${{ matrix.configuration }} -r win-x64 --self-contained true --no-restore -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -o $output
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path $output)) { throw "Publish output folder was not created." }
           if (-not (Get-ChildItem $output -File -Recurse | Select-Object -First 1)) { throw "Publish output is empty." }
