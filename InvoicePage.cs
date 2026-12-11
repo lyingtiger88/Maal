@@ -42,9 +42,13 @@ public sealed class InvoicePage : ContentPage
                     Row("شماره فاکتور", sale.InvoiceNumber),
                     Row("تاریخ", sale.SoldAtLocal.ToString("yyyy/MM/dd HH:mm")),
                     Row("روش پرداخت", sale.PaymentMethodTitle),
+                    Row("نوع سفارش", sale.OrderTypeTitle),
                     Row("وضعیت تسویه", sale.PaymentMethod == "Credit" ? "نسیه - طلب فروشگاه" : "پرداخت‌شده"),
                     _items,
-                    Row("مبلغ کل", $"{Money.Format(sale.TotalAmount)}"),
+                    Row("جمع جزء", Money.Format(sale.TotalAmount - sale.TaxAmount + sale.DiscountAmount)),
+                    Row("تخفیف", Money.Format(sale.DiscountAmount)),
+                    Row("مالیات", Money.Format(sale.TaxAmount)),
+                    Row("مبلغ نهایی", $"{Money.Format(sale.TotalAmount)}"),
                     actions
                 }
             }
@@ -102,10 +106,14 @@ public sealed class InvoicePage : ContentPage
                     column.Item().AlignRight().Text($"شماره فاکتور: {_sale.InvoiceNumber}");
                     column.Item().AlignRight().Text($"تاریخ: {_sale.SoldAtLocal:yyyy/MM/dd HH:mm}");
                     column.Item().AlignRight().Text($"روش پرداخت: {_sale.PaymentMethodTitle}");
+                    column.Item().AlignRight().Text($"نوع سفارش: {_sale.OrderTypeTitle}");
                     column.Item().AlignRight().Text(_sale.PaymentMethod == "Credit" ? "وضعیت: نسیه - طلب فروشگاه" : "وضعیت: پرداخت‌شده");
                     foreach (var line in _lines)
                         column.Item().AlignRight().Text($"{line.ProductName} - {line.Quantity} × {Money.Number(line.UnitPriceAtSale)} = {Money.Format(line.LineTotal)}");
-                    column.Item().PaddingTop(12).AlignRight().Text($"جمع کل: {Money.Format(_sale.TotalAmount)}").Bold();
+                    column.Item().PaddingTop(8).AlignRight().Text($"جمع جزء: {Money.Format(_sale.TotalAmount - _sale.TaxAmount + _sale.DiscountAmount)}");
+                    column.Item().AlignRight().Text($"تخفیف: {Money.Format(_sale.DiscountAmount)}");
+                    column.Item().AlignRight().Text($"مالیات: {Money.Format(_sale.TaxAmount)}");
+                    column.Item().PaddingTop(12).AlignRight().Text($"مبلغ نهایی: {Money.Format(_sale.TotalAmount)}").Bold();
                 });
             });
         });
