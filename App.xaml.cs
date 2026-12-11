@@ -27,11 +27,9 @@ public partial class App : Application
                         _ = startPage.DisplayAlert("MAAL", subscription.GetMessage("fa"), "باشه");
                 });
 
+                _ = MonitorZarrIntegrationAsync(db, subscriptionService);
                 if (subscription.CanWrite)
-                {
                     _ = MonitorSubscriptionAsync(startPage, subscriptionService);
-                    _ = MonitorZarrIntegrationAsync(db, subscriptionService);
-                }
             }
             catch
             {
