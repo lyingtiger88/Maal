@@ -37,6 +37,13 @@ public sealed class ZarrIntegrationService
     public async Task<bool> HasSavedTokenAsync()
         => !string.IsNullOrWhiteSpace(await SecureStorage.Default.GetAsync(TokenKey));
 
+    public async Task<bool> HasConnectionAsync()
+    {
+        var apiBaseUrl = await _database.GetSettingAsync(ApiUrlKey);
+        return !string.IsNullOrWhiteSpace(apiBaseUrl) &&
+               await HasSavedTokenAsync();
+    }
+
     public async Task SaveConnectionAsync(string apiBaseUrl, string? token)
     {
         var normalizedUrl = apiBaseUrl.Trim().TrimEnd('/');
