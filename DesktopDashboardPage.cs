@@ -13,7 +13,7 @@ public sealed class DesktopDashboardPage : ContentPage
     private readonly Label _cashierName = new() { FontSize = 13, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#172B4D") };
     private readonly Label _cashierMeta = new() { FontSize = 11, TextColor = Color.FromArgb("#64748B") };
     private readonly Grid _rootLayout;
-    private readonly AbsoluteLayout _programMenuLayer;
+    private readonly Grid _programMenuLayer;
     private readonly Border _programMenuPopup;
     private VisualElement? _programMenuAnchor;
 
@@ -46,7 +46,7 @@ public sealed class DesktopDashboardPage : ContentPage
         _rootLayout.Children.Add(_salesView);
         Grid.SetRow(_salesView, 1);
 
-        _programMenuLayer = new AbsoluteLayout
+        _programMenuLayer = new Grid
         {
             IsVisible = false,
             HorizontalOptions = LayoutOptions.Fill,
@@ -58,13 +58,9 @@ public sealed class DesktopDashboardPage : ContentPage
         dismissTap.Tapped += (_, _) => HideProgramMenu();
         dismissSurface.GestureRecognizers.Add(dismissTap);
         _programMenuLayer.Children.Add(dismissSurface);
-        AbsoluteLayout.SetLayoutBounds(dismissSurface, new Rect(0, 0, 1, 1));
-        AbsoluteLayout.SetLayoutFlags(dismissSurface, AbsoluteLayoutFlags.All);
 
         _programMenuPopup = BuildProgramMenuPopup();
         _programMenuLayer.Children.Add(_programMenuPopup);
-        AbsoluteLayout.SetLayoutBounds(_programMenuPopup, new Rect(0, 0, 300, 218));
-        AbsoluteLayout.SetLayoutFlags(_programMenuPopup, AbsoluteLayoutFlags.None);
 
         _rootLayout.Children.Add(_programMenuLayer);
         Grid.SetRowSpan(_programMenuLayer, 2);
@@ -310,7 +306,7 @@ public sealed class DesktopDashboardPage : ContentPage
         y = Math.Clamp(y, edge, Math.Max(edge, layerHeight - popupHeight - edge));
 
         _programMenuPopup.WidthRequest = popupWidth;
-        AbsoluteLayout.SetLayoutBounds(_programMenuPopup, new Rect(x, y, popupWidth, popupHeight));
+        _programMenuPopup.Margin = new Thickness(x, y, 0, 0);
         _programMenuLayer.IsVisible = true;
     }
 
@@ -362,6 +358,8 @@ public sealed class DesktopDashboardPage : ContentPage
         {
             WidthRequest = 300,
             HeightRequest = 218,
+            HorizontalOptions = LayoutOptions.Start,
+            VerticalOptions = LayoutOptions.Start,
             Padding = new Thickness(12),
             Background = new SolidColorBrush(Colors.White),
             Stroke = new SolidColorBrush(Color.FromArgb("#E1E7F0")),
