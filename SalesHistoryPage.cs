@@ -1,3 +1,4 @@
+using Microsoft.Maui.Controls.Shapes;
 using AdvancedShoppingApp.Models;
 using AdvancedShoppingApp.Services;
 
