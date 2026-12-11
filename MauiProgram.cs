@@ -13,6 +13,7 @@ public static class MauiProgram
 #if DEBUG
         builder.Logging.AddDebug();
 #endif
+        builder.Services.AddSingleton<SubscriptionService>();
         builder.Services.AddSingleton<StoreDatabase>();
         builder.Services.AddSingleton<MainPage>();
         return builder.Build();
