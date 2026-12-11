@@ -222,12 +222,16 @@ public sealed class DesktopDashboardPage : ContentPage
         {
             var store = await _database.GetSettingAsync("ui.storeName");
             var cashier = await _database.GetSettingAsync("ui.cashierName");
-            var shift = await _database.GetSettingAsync("ui.cashierShift");
+            var shiftLabel = await _database.GetSettingAsync("ui.cashierShift");
+            var activeShift = await _database.GetOpenShiftAttendanceAsync();
 
             _storeName.Text = string.IsNullOrWhiteSpace(store) ? "فروشگاه مرکزی مال" : store;
             _storeMeta.Text = "مدیریت فروش و موجودی";
-            _cashierName.Text = string.IsNullOrWhiteSpace(cashier) ? "مدیر سیستم" : cashier;
-            _cashierMeta.Text = string.IsNullOrWhiteSpace(shift) ? "صندوق فروش • شیفت فعال" : shift;
+            _cashierName.Text = activeShift?.EmployeeName ??
+                (string.IsNullOrWhiteSpace(cashier) ? "مدیر سیستم" : cashier);
+            _cashierMeta.Text = activeShift is not null
+                ? $"{activeShift.ShiftName} • شیفت فعال از {activeShift.StartedAtLocal:HH:mm}"
+                : (string.IsNullOrWhiteSpace(shiftLabel) ? "صندوق فروش" : shiftLabel);
         }
         catch
         {
