@@ -36,10 +36,11 @@ public sealed class DesktopDashboardPage : ContentPage
             FlowDirection = FlowDirection.LeftToRight
         };
 
-        root.Children.Add(BuildHeader());
-        Grid.SetRow(root.Children[^1], 0);
+        var header = BuildHeader();
+        root.Children.Add(header);
+        Grid.SetRow(header, 0);
         root.Children.Add(_salesView);
-        Grid.SetRow(root.Children[^1], 1);
+        Grid.SetRow(_salesView, 1);
 
         Content = root;
     }
