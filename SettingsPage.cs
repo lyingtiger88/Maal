@@ -264,6 +264,11 @@ public sealed class SettingsPage : ContentPage
                 new ColumnDefinition(GridLength.Star),
                 new ColumnDefinition(GridLength.Star)
             },
+            RowDefinitions =
+            {
+                new RowDefinition(GridLength.Auto),
+                new RowDefinition(GridLength.Auto)
+            },
             FlowDirection = FlowDirection.RightToLeft,
             Children = { _shiftName, _hourlyWage, _shiftStart, _shiftEnd }
         };
