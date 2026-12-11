@@ -18,7 +18,18 @@ public class Sale
     public decimal TotalAmount { get; set; }
     public decimal TotalCost { get; set; }
     public decimal DiscountAmount { get; set; }
+    public decimal TaxAmount { get; set; }
+    public int? CustomerId { get; set; }
+    public string OrderType { get; set; } = "InStore";
     public string PaymentMethod { get; set; } = "Cash";
+
+    [Ignore]
+    public string OrderTypeTitle => OrderType switch
+    {
+        "Takeaway" => "بیرون‌بر",
+        "Delivery" => "ارسال",
+        _ => "حضوری"
+    };
     [Ignore]
     public string PaymentMethodTitle => PaymentMethod switch
     {
