@@ -317,7 +317,8 @@ public sealed class StoreDatabase
 
     public async Task ClearZarrSnapshotAsync()
     {
-        await EnsureWriteAllowedAsync();
+        // Removing a cached external snapshot is a privacy/connection action,
+        // not a sale or accounting write, so it remains available after expiry.
         await InitializeAsync();
         await _db.DeleteAllAsync<ZarrProductSnapshot>();
     }
