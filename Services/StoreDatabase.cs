@@ -38,10 +38,18 @@ public sealed class StoreDatabase
             if (!columns.Any(x => x.name == "IconGlyph"))
                 await _db.ExecuteAsync("ALTER TABLE Products ADD COLUMN IconGlyph TEXT NOT NULL DEFAULT '📦'");
             await _db.CreateTableAsync<Sale>();
+            var saleColumns = await _db.QueryAsync<SaleColumnInfo>("PRAGMA table_info(Sales)");
+            if (!saleColumns.Any(x => x.name == "TaxAmount"))
+                await _db.ExecuteAsync("ALTER TABLE Sales ADD COLUMN TaxAmount REAL NOT NULL DEFAULT 0");
+            if (!saleColumns.Any(x => x.name == "CustomerId"))
+                await _db.ExecuteAsync("ALTER TABLE Sales ADD COLUMN CustomerId INTEGER NULL");
+            if (!saleColumns.Any(x => x.name == "OrderType"))
+                await _db.ExecuteAsync("ALTER TABLE Sales ADD COLUMN OrderType TEXT NOT NULL DEFAULT 'InStore'");
             await _db.CreateTableAsync<SaleItem>();
             await _db.CreateTableAsync<AppSetting>();
             await _db.CreateTableAsync<LocalAccount>();
             await _db.CreateTableAsync<Customer>();
+            await _db.CreateTableAsync<CustomerQueueEntry>();
             await _db.CreateTableAsync<CustomerLedgerEntry>();
             await _db.CreateTableAsync<ProductCategory>();
             await _db.CreateTableAsync<StockMovement>();
@@ -75,6 +83,7 @@ public sealed class StoreDatabase
 
     private sealed class TableNameRow { public string name { get; set; } = ""; }
     private sealed class ProductColumnInfo { public string name { get; set; } = ""; }
+    private sealed class SaleColumnInfo { public string name { get; set; } = ""; }
 
     public async Task<string> CreateBackupAsync()
     {
@@ -425,31 +434,63 @@ public sealed class StoreDatabase
         return sale;
     }
 
-    public async Task<Sale> CompleteCartAsync(IReadOnlyList<CartLine> lines, string paymentMethod = "POS", int? customerId = null)
+    public async Task<Sale> CompleteCartAsync(
+        IReadOnlyList<CartLine> lines,
+        string paymentMethod = "POS",
+        int? customerId = null,
+        decimal discountAmount = 0,
+        decimal taxRatePercent = 0,
+        string orderType = "InStore")
     {
         await EnsureWriteAllowedAsync();
         await InitializeAsync();
+
         if (lines.Count == 0) throw new InvalidOperationException("سبد خرید خالی است.");
-        if (paymentMethod == "Credit" && customerId is null) throw new InvalidOperationException("برای فروش نسیه، مشتری انتخاب کنید.");
-        if (paymentMethod is not ("POS" or "Cash" or "Credit")) throw new ArgumentException("روش پرداخت نامعتبر است.", nameof(paymentMethod));
+        if (paymentMethod == "Credit" && customerId is null)
+            throw new InvalidOperationException("برای فروش نسیه، مشتری انتخاب کنید.");
+        if (paymentMethod is not ("POS" or "Cash" or "Credit"))
+            throw new ArgumentException("روش پرداخت نامعتبر است.", nameof(paymentMethod));
         if (lines.Any(x => x.Quantity <= 0 || x.UnitPrice < 0))
             throw new InvalidOperationException("تعداد یا قیمت نامعتبر است.");
         if (lines.GroupBy(x => x.ProductId).Any(g => g.Count() > 1))
             throw new InvalidOperationException("کالای تکراری در سبد خرید.");
+        if (discountAmount < 0)
+            throw new ArgumentOutOfRangeException(nameof(discountAmount), "تخفیف نمی‌تواند منفی باشد.");
+        if (taxRatePercent < 0 || taxRatePercent > 100)
+            throw new ArgumentOutOfRangeException(nameof(taxRatePercent), "نرخ مالیات باید بین صفر تا صد باشد.");
+        if (orderType is not ("InStore" or "Takeaway" or "Delivery"))
+            throw new ArgumentException("نوع سفارش نامعتبر است.", nameof(orderType));
+
+        var subtotal = lines.Sum(x => x.Total);
+        if (discountAmount > subtotal)
+            throw new InvalidOperationException("تخفیف نمی‌تواند از جمع جزء بیشتر باشد.");
+
+        var taxableAmount = subtotal - discountAmount;
+        var taxAmount = decimal.Round(taxableAmount * taxRatePercent / 100m, 0, MidpointRounding.AwayFromZero);
         var sale = new Sale
         {
             InvoiceNumber = $"INV-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}",
             SoldAtUtc = DateTime.UtcNow,
-            PaymentMethod = paymentMethod
+            PaymentMethod = paymentMethod,
+            CustomerId = customerId,
+            OrderType = orderType,
+            DiscountAmount = discountAmount,
+            TaxAmount = taxAmount,
+            TotalAmount = taxableAmount + taxAmount
         };
+
         await _db.RunInTransactionAsync(conn =>
         {
+            if (customerId.HasValue && conn.Find<Customer>(customerId.Value) is null)
+                throw new InvalidOperationException("مشتری انتخاب‌شده دیگر وجود ندارد.");
+
             var items = new List<SaleItem>();
             foreach (var line in lines)
             {
                 var product = conn.Find<Product>(line.ProductId);
                 if (product is null || product.StockQuantity < line.Quantity)
                     throw new InvalidOperationException($"موجودی کالا کافی نیست: {line.Name}");
+
                 items.Add(new SaleItem
                 {
                     ProductId = product.Id,
@@ -458,25 +499,107 @@ public sealed class StoreDatabase
                     UnitCostAtSale = product.UnitCost,
                     UnitPriceAtSale = line.UnitPrice
                 });
+
                 product.StockQuantity -= line.Quantity;
                 product.UpdatedAtUtc = DateTime.UtcNow;
                 conn.Update(product);
             }
-            sale.TotalAmount = items.Sum(i => i.LineTotal);
+
+            var remainingDiscount = discountAmount;
+            for (var index = 0; index < items.Count; index++)
+            {
+                var item = items[index];
+                var lineGross = item.UnitPriceAtSale * item.Quantity;
+                var allocated = index == items.Count - 1
+                    ? remainingDiscount
+                    : subtotal == 0 ? 0
+                    : decimal.Round(discountAmount * lineGross / subtotal, 0, MidpointRounding.AwayFromZero);
+                allocated = Math.Clamp(allocated, 0, Math.Min(lineGross, remainingDiscount));
+                item.LineDiscount = allocated;
+                remainingDiscount -= allocated;
+            }
+
             sale.TotalCost = items.Sum(i => i.UnitCostAtSale * i.Quantity);
             conn.Insert(sale);
+
             if (paymentMethod == "Credit")
             {
-                if (conn.Find<Customer>(customerId!.Value) is null) throw new InvalidOperationException("مشتری یافت نشد.");
-                conn.Insert(new CustomerLedgerEntry {CustomerId=customerId.Value,Amount=sale.TotalAmount,Description="فروش نسیه - " + sale.InvoiceNumber,SaleId=sale.Id});
+                conn.Insert(new CustomerLedgerEntry
+                {
+                    CustomerId = customerId!.Value,
+                    Amount = sale.TotalAmount,
+                    Description = "فروش نسیه - " + sale.InvoiceNumber,
+                    SaleId = sale.Id
+                });
             }
+
             foreach (var item in items)
             {
                 item.SaleId = sale.Id;
                 conn.Insert(item);
             }
         });
+
         return sale;
+    }
+
+    public async Task<int> AddCustomerToQueueAsync(int customerId)
+    {
+        await EnsureWriteAllowedAsync();
+        await InitializeAsync();
+        if (await _db.FindAsync<Customer>(customerId) is null)
+            throw new InvalidOperationException("مشتری یافت نشد.");
+
+        var alreadyQueued = await _db.Table<CustomerQueueEntry>()
+            .Where(x => x.CustomerId == customerId && (x.Status == "Waiting" || x.Status == "InProgress"))
+            .CountAsync();
+        if (alreadyQueued > 0)
+            throw new InvalidOperationException("این مشتری از قبل در صف قرار دارد.");
+
+        return await _db.InsertAsync(new CustomerQueueEntry
+        {
+            CustomerId = customerId,
+            CreatedUtc = DateTime.UtcNow,
+            Status = "Waiting"
+        });
+    }
+
+    public async Task<List<CustomerQueueEntry>> GetCustomerQueueAsync()
+    {
+        await InitializeAsync();
+        var entries = await _db.Table<CustomerQueueEntry>()
+            .Where(x => x.Status == "Waiting" || x.Status == "InProgress")
+            .OrderBy(x => x.CreatedUtc)
+            .ToListAsync();
+        var customers = await GetCustomersAsync();
+        foreach (var entry in entries)
+            entry.CustomerName = customers.FirstOrDefault(x => x.Id == entry.CustomerId)?.Name ?? "مشتری حذف‌شده";
+        return entries;
+    }
+
+    public async Task SetQueueCustomerActiveAsync(int queueEntryId)
+    {
+        await EnsureWriteAllowedAsync();
+        await InitializeAsync();
+        await _db.RunInTransactionAsync(conn =>
+        {
+            var selected = conn.Find<CustomerQueueEntry>(queueEntryId)
+                ?? throw new InvalidOperationException("مشتری صف پیدا نشد.");
+            foreach (var active in conn.Table<CustomerQueueEntry>().Where(x => x.Status == "InProgress").ToList())
+            {
+                active.Status = "Waiting";
+                conn.Update(active);
+            }
+            selected.Status = "InProgress";
+            conn.Update(selected);
+        });
+    }
+
+    public async Task CompleteQueueCustomerAsync(int queueEntryId)
+    {
+        await EnsureWriteAllowedAsync();
+        await InitializeAsync();
+        await _db.DeleteAsync<CustomerQueueEntry>(queueEntryId);
     }
 
     public async Task<int> SaveCustomerAsync(Customer customer)
