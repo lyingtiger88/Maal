@@ -38,6 +38,7 @@ public partial class App : Application
         }
     }
 
+    // AndroidX tracing versions are aligned in AdvancedShoppingApp.csproj for Android AOT builds.
     private static async Task MonitorZarrIntegrationAsync(
         StoreDatabase database,
         SubscriptionService subscriptionService)
