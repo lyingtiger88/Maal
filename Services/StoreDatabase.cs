@@ -280,7 +280,7 @@ public sealed class StoreDatabase
             PasswordSalt = Convert.ToBase64String(salt),
             PasswordHash = Convert.ToBase64String(hash)
         });
-        await SetSettingAsync("startup.mode", "account");
+        await _db.InsertOrReplaceAsync(new AppSetting { Key = "startup.mode", Value = "account" });
     }
 
     public async Task<bool> VerifyAccountAsync(string username, string password)
