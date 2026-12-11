@@ -1,4 +1,4 @@
-# AdvancedShoppingApp | برنامه پیشرفته فروشگاهی
+# MAAL | مال — مدیریت فروشگاه
 
 **زبان اصلی این صفحه: فارسی | English below**
 
@@ -19,7 +19,9 @@
 - جلوگیری اولیه از ثبت کد داخلی، بارکد و QR تکراری
 - پذیرش ارقام فارسی و عربی در فیلدهای تعداد و قیمت
 - ذخیره محلی اطلاعات با SQLite
-- گردش‌کار GitHub Actions برای بررسی بیلد ویندوز و اندروید با .NET 9
+- کنترل اشتراک زمان‌دار: پنج دقیقه در Debug برای تست و چهل روز در Release
+- پس از انقضای اشتراک، عملیات تغییردهنده اطلاعات در لایه دیتابیس مسدود می‌شود و اطلاعات قبلی قابل مشاهده می‌ماند
+- گردش‌کار GitHub Actions برای ساخت نسخه ویندوز x64 در دو حالت Debug و Release و ساخت APK اندروید با .NET 9
 
 ### قابلیت‌های برنامه‌ریزی‌شده
 - فاکتور چندقلمی، تاریخچه فاکتورها و چاپ/PDF
@@ -68,7 +70,7 @@ dotnet build -f net9.0-windows10.0.19041.0
 dotnet build -f net9.0-android
 ```
 
-دستورها به نصب بودن SDK، workloadها و ابزارهای پلتفرم وابسته‌اند. بیلد خودکار در GitHub Actions نیز تنظیم شده است؛ پس از موفقیت اجرای workflow، فایل APK را از بخش Actions → اجرای Build .NET MAUI → Artifacts با نام AdvancedShoppingApp-Android-APK دریافت کنید. تا پیش از تأیید سبز شدن بیلد، APK آماده‌ای در دسترس نیست.
+دستورها به نصب بودن SDK، workloadها و ابزارهای پلتفرم وابسته‌اند. بیلد خودکار در GitHub Actions نیز تنظیم شده است؛ پس از موفقیت اجرای workflow ویندوز، فایل‌های MAAL-Windows-Debug-x64 و MAAL-Windows-Release-x64 را از بخش Actions → اجرای Build MAAL for Windows → Artifacts دریافت کنید. نسخه Debug دارای مهلت پنج‌دقیقه‌ای آزمایشی است؛ نسخه Release مهلت چهل‌روزه دارد. APK اندروید نیز از workflow جداگانه Build Android APK دریافت می‌شود.
 
 ## نقشه راه
 برای جزئیات مرحله‌های توسعه، فایل [نقشه راه](docs/ROADMAP.md) را ببینید. چک‌لیست آزمون دستی در [راهنمای آزمون](docs/TESTING.md) قرار دارد.
@@ -96,7 +98,9 @@ The repository is at the initial MVP stage. Basic UI, data models, and local per
 - Basic daily, monthly, and yearly sales/gross-profit summaries
 - Basic duplicate validation for SKU, barcode, and QR values
 - Persian and Arabic digit normalization for numeric fields
-- GitHub Actions workflow to validate Windows and Android builds on .NET 9
+- Five-minute Debug trial and forty-day Release subscription period
+- After expiry, database write operations are blocked while existing records remain readable
+- GitHub Actions workflows for Windows x64 Debug/Release packages and the Android APK
 - Local SQLite persistence
 
 ### Planned
@@ -125,6 +129,15 @@ dotnet build -f net9.0-windows10.0.19041.0
 dotnet build -f net9.0-android
 ```
 
-Build commands depend on the installed SDK, workloads, and platform tools. GitHub Actions is configured to publish an APK artifact. After a successful workflow run, download AdvancedShoppingApp-Android-APK from Actions → the Build .NET MAUI run → Artifacts. No APK is available until the workflow succeeds.
+Build commands depend on the installed SDK, workloads, and platform tools. GitHub Actions publishes MAAL-Windows-Debug-x64 (five-minute test subscription) and MAAL-Windows-Release-x64 (forty-day subscription) as separate Windows artifacts. The Android APK is produced by its separate workflow.
 
 See [ROADMAP.md](docs/ROADMAP.md) for the development plan and [TESTING.md](docs/TESTING.md) for the manual acceptance checklist.
+
+## اشتراک و محدودیت نسخه آزمایشی | Subscription
+
+- **Debug:** مهلت آزمایشی پنج دقیقه از اولین اجرای برنامه.
+- **Release:** مهلت اشتراک چهل روز از اولین اجرای برنامه.
+- پس از انقضا، مشاهده اطلاعات مجاز است اما تمام متدهای تغییردهنده داده در `StoreDatabase` کنترل اشتراک را بررسی می‌کنند.
+- پیام انقضا: «اشتراک منقضی شده است؛ لطفاً خریداری کنید.»
+- This is an offline client-side trial gate. For commercial licensing, add a server-issued signed license and periodic server validation; local-only checks cannot fully prevent reinstall or device manipulation.
+
