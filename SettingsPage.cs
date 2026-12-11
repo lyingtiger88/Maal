@@ -190,6 +190,11 @@ public sealed class SettingsPage : ContentPage
                 new ColumnDefinition(GridLength.Star),
                 new ColumnDefinition(GridLength.Star)
             },
+            RowDefinitions =
+            {
+                new RowDefinition(GridLength.Auto),
+                new RowDefinition(GridLength.Auto)
+            },
             FlowDirection = FlowDirection.RightToLeft,
             Children = { _storeName, _cashierName, _cashierShift, _taxRate }
         };
@@ -255,10 +260,12 @@ public sealed class SettingsPage : ContentPage
 
     private View BuildShiftCard()
     {
+        var startLabel = FieldLabel("ساعت شروع");
+        var endLabel = FieldLabel("ساعت پایان");
         var editorGrid = new Grid
         {
             ColumnSpacing = 8,
-            RowSpacing = 7,
+            RowSpacing = 5,
             ColumnDefinitions =
             {
                 new ColumnDefinition(GridLength.Star),
@@ -267,30 +274,19 @@ public sealed class SettingsPage : ContentPage
             RowDefinitions =
             {
                 new RowDefinition(GridLength.Auto),
+                new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Auto)
             },
             FlowDirection = FlowDirection.RightToLeft,
-            Children = { _shiftName, _hourlyWage, _shiftStart, _shiftEnd }
+            Children = { _shiftName, _hourlyWage, startLabel, endLabel, _shiftStart, _shiftEnd }
         };
-        Grid.SetRow(_hourlyWage, 0);
         Grid.SetColumn(_hourlyWage, 1);
-        Grid.SetRow(_shiftStart, 1);
-        Grid.SetColumn(_shiftStart, 0);
-        Grid.SetRow(_shiftEnd, 1);
+        Grid.SetRow(startLabel, 1);
+        Grid.SetRow(endLabel, 1);
+        Grid.SetColumn(endLabel, 1);
+        Grid.SetRow(_shiftStart, 2);
+        Grid.SetRow(_shiftEnd, 2);
         Grid.SetColumn(_shiftEnd, 1);
-
-        var labels = new Grid
-        {
-            ColumnSpacing = 8,
-            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
-            FlowDirection = FlowDirection.RightToLeft,
-            Children =
-            {
-                FieldLabel("ساعت شروع"),
-                FieldLabel("ساعت پایان")
-            }
-        };
-        Grid.SetColumn(labels.Children[1], 1);
 
         var cancelEdit = SmallButton("لغو ویرایش", "#64748B");
         cancelEdit.Clicked += (_, _) => ClearShiftEditor();
@@ -341,9 +337,7 @@ public sealed class SettingsPage : ContentPage
                 _shiftList,
                 new BoxView { HeightRequest = 1, Color = Color.FromArgb("#E8EDF4") },
                 new Label { Text = "افزودن یا ویرایش شیفت", FontSize = 13, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#334155") },
-                _shiftName,
                 editorGrid,
-                labels,
                 editorActions,
                 new BoxView { HeightRequest = 1, Color = Color.FromArgb("#E8EDF4") },
                 attendanceHeading,
