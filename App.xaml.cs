@@ -54,8 +54,6 @@ public partial class App : Application
             return;
         }
     }
-}
-
 
     public static Page CreateHomePage(StoreDatabase database, MainPage mobileSales)
     {
@@ -65,3 +63,4 @@ public partial class App : Application
         return new AppTabsPage(database, mobileSales);
 #endif
     }
+}
