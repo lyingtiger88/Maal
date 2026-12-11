@@ -28,12 +28,42 @@ public partial class App : Application
                 });
 
                 if (subscription.CanWrite)
+                {
                     _ = MonitorSubscriptionAsync(startPage, subscriptionService);
+                    _ = MonitorZarrIntegrationAsync(db, subscriptionService);
+                }
             }
             catch
             {
                 MainThread.BeginInvokeOnMainThread(() => MainPage = new NavigationPage(new WelcomePage(db, sales)));
             }
+        }
+    }
+
+    private static async Task MonitorZarrIntegrationAsync(
+        StoreDatabase database,
+        SubscriptionService subscriptionService)
+    {
+        var integration = new ZarrIntegrationService(database);
+
+        while (true)
+        {
+            var subscription = await subscriptionService.GetStatusAsync();
+            if (!subscription.CanWrite)
+                return;
+
+            try
+            {
+                if (await integration.HasConnectionAsync())
+                    await integration.SyncAsync();
+            }
+            catch
+            {
+                // Keep the POS responsive. The next interval retries; the
+                // Settings page exposes the last successful synchronization.
+            }
+
+            await Task.Delay(TimeSpan.FromMinutes(15));
         }
     }
 
