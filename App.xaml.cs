@@ -49,18 +49,18 @@ public partial class App : Application
         while (true)
         {
             var subscription = await subscriptionService.GetStatusAsync();
-            if (!subscription.CanWrite)
-                return;
-
-            try
+            if (subscription.CanWrite)
             {
-                if (await integration.HasConnectionAsync())
-                    await integration.SyncAsync();
-            }
-            catch
-            {
-                // Keep the POS responsive. The next interval retries; the
-                // Settings page exposes the last successful synchronization.
+                try
+                {
+                    if (await integration.HasConnectionAsync())
+                        await integration.SyncAsync();
+                }
+                catch
+                {
+                    // Keep the POS responsive. The next interval retries; the
+                    // Settings page exposes the last successful synchronization.
+                }
             }
 
             await Task.Delay(TimeSpan.FromMinutes(15));
