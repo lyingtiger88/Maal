@@ -570,8 +570,8 @@ public sealed class SettingsPage : ContentPage
             {
                 Id = _editingShiftId,
                 Name = _shiftName.Text ?? string.Empty,
-                StartTime = FormatTime(_shiftStart.Time),
-                EndTime = FormatTime(_shiftEnd.Time),
+                StartTime = FormatTime(_shiftStart.Time ?? TimeSpan.Zero),
+                EndTime = FormatTime(_shiftEnd.Time ?? TimeSpan.Zero),
                 HourlyWage = wage
             });
 
