@@ -159,14 +159,18 @@ public sealed class DesktopSalesView : ContentView
                 new RowDefinition(GridLength.Star)
             }
         };
-        left.Children.Add(BuildQueuePanel());
-        Grid.SetRow(left.Children[^1], 0);
-        left.Children.Add(BuildSearchPanel());
-        Grid.SetRow(left.Children[^1], 1);
-        left.Children.Add(BuildCategoriesPanel());
-        Grid.SetRow(left.Children[^1], 2);
-        left.Children.Add(BuildProductsPanel());
-        Grid.SetRow(left.Children[^1], 3);
+        var queuePanel = BuildQueuePanel();
+        left.Children.Add(queuePanel);
+        Grid.SetRow(queuePanel, 0);
+        var searchPanel = BuildSearchPanel();
+        left.Children.Add(searchPanel);
+        Grid.SetRow(searchPanel, 1);
+        var categoriesPanel = BuildCategoriesPanel();
+        left.Children.Add(categoriesPanel);
+        Grid.SetRow(categoriesPanel, 2);
+        var productsPanel = BuildProductsPanel();
+        left.Children.Add(productsPanel);
+        Grid.SetRow(productsPanel, 3);
 
         var cart = BuildCartPanel();
         root.Children.Add(left);
@@ -333,8 +337,9 @@ public sealed class DesktopSalesView : ContentView
             }
         };
         header.Children.Add(titleStack);
-        header.Children.Add(new Label { Text = "🛒", FontSize = 23, TextColor = Color.FromArgb("#2457C5"), VerticalTextAlignment = TextAlignment.Center });
-        Grid.SetColumn(header.Children[^1], 1);
+        var cartIcon = new Label { Text = "🛒", FontSize = 23, TextColor = Color.FromArgb("#2457C5"), VerticalTextAlignment = TextAlignment.Center };
+        header.Children.Add(cartIcon);
+        Grid.SetColumn(cartIcon, 1);
 
         var orderTypes = new Grid
         {
@@ -347,11 +352,14 @@ public sealed class DesktopSalesView : ContentView
             ColumnSpacing = 5,
             FlowDirection = FlowDirection.RightToLeft
         };
-        orderTypes.Children.Add(CreateOrderTypeButton("حضوری", "InStore"));
-        orderTypes.Children.Add(CreateOrderTypeButton("بیرون‌بر", "Takeaway"));
-        Grid.SetColumn(orderTypes.Children[^1], 1);
-        orderTypes.Children.Add(CreateOrderTypeButton("ارسال", "Delivery"));
-        Grid.SetColumn(orderTypes.Children[^1], 2);
+        var inStoreButton = CreateOrderTypeButton("حضوری", "InStore");
+        orderTypes.Children.Add(inStoreButton);
+        var takeawayButton = CreateOrderTypeButton("بیرون‌بر", "Takeaway");
+        orderTypes.Children.Add(takeawayButton);
+        Grid.SetColumn(takeawayButton, 1);
+        var deliveryButton = CreateOrderTypeButton("ارسال", "Delivery");
+        orderTypes.Children.Add(deliveryButton);
+        Grid.SetColumn(deliveryButton, 2);
 
         var customerPanel = new VerticalStackLayout
         {
