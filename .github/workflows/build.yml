@@ -7,6 +7,7 @@ on:
       - '**.cs'
       - '**.xaml'
       - '**.csproj'
+      - 'global.json'
       - '.github/workflows/build.yml'
   workflow_dispatch:
 
@@ -23,20 +24,22 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Setup .NET 9
+      - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 9.0.x
+          dotnet-version: 10.0.x
+      - name: Verify pinned SDK
+        run: dotnet --version
       - name: Install Android MAUI workload
         run: dotnet workload install maui-android
-      - name: Restore
-        run: dotnet restore AdvancedShoppingApp.csproj
+      - name: Restore Android target
+        run: dotnet restore AdvancedShoppingApp.csproj -p:TargetFrameworks=net10.0-android
       - name: Publish Android APK
-        run: dotnet publish AdvancedShoppingApp.csproj -f net9.0-android -c Release --no-restore -p:AndroidPackageFormat=apk
+        run: dotnet publish AdvancedShoppingApp.csproj -f net10.0-android -p:TargetFrameworks=net10.0-android -c Release --no-restore -p:AndroidPackageFormat=apk
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: AdvancedShoppingApp-Android-APK
-          path: bin/Release/net9.0-android/publish/*.apk
+          name: MAAL-Android-APK
+          path: bin/Release/net10.0-android/publish/*.apk
           if-no-files-found: error
           retention-days: 14
