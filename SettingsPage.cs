@@ -9,6 +9,7 @@ public sealed class SettingsPage : ContentPage
 {
     private readonly StoreDatabase _db;
     private readonly MainPage _sales;
+    private readonly ZarrIntegrationService _zarrIntegration;
 
     private readonly Entry _storeName = new() { Placeholder = "نام فروشگاه" };
     private readonly Entry _cashierName = new() { Placeholder = "نام صندوقدار (اختیاری)" };
@@ -17,6 +18,10 @@ public sealed class SettingsPage : ContentPage
     private readonly Picker _currency = new() { Title = "واحد پول" };
     private readonly Picker _theme = new() { Title = "ظاهر برنامه" };
     private readonly Label _settingsStatus = new() { FontSize = 11, TextColor = Color.FromArgb("#087F70") };
+    private readonly Entry _zarrApiUrl = new() { Placeholder = "https://zarr.example.com", Keyboard = Keyboard.Url };
+    private readonly Entry _zarrToken = new() { Placeholder = "zarr_int_... (کلید در SecureStorage ذخیره می‌شود)", IsPassword = true };
+    private readonly Label _zarrIntegrationStatus = new() { FontSize = 11, TextColor = Color.FromArgb("#087F70") };
+    private readonly Label _zarrSnapshotSummary = new() { FontSize = 11, TextColor = Color.FromArgb("#64748B") };
 
     private readonly Entry _newCategoryName = new() { Placeholder = "نام دسته‌بندی جدید" };
     private readonly VerticalStackLayout _categoryList = new() { Spacing = 7 };
@@ -40,6 +45,7 @@ public sealed class SettingsPage : ContentPage
     {
         _db = db;
         _sales = sales;
+        _zarrIntegration = new ZarrIntegrationService(db);
         Title = "تنظیمات";
         FlowDirection = FlowDirection.RightToLeft;
         BackgroundColor = Color.FromArgb("#F3F6FB");
@@ -55,12 +61,13 @@ public sealed class SettingsPage : ContentPage
         var storeCard = BuildStoreCard();
         var categoryCard = BuildCategoryCard();
         var toolsCard = BuildToolsCard();
+        var zarrIntegrationCard = BuildZarrIntegrationCard();
         var shiftCard = BuildShiftCard();
 
         var rightColumn = new VerticalStackLayout
         {
             Spacing = 12,
-            Children = { storeCard, categoryCard, toolsCard }
+            Children = { storeCard, categoryCard, zarrIntegrationCard, toolsCard }
         };
 
         var columns = new Grid
@@ -142,6 +149,7 @@ public sealed class SettingsPage : ContentPage
     {
         base.OnAppearing();
         await LoadSettingsAsync();
+        await LoadZarrIntegrationSettingsAsync();
         await ReloadCategoriesAsync();
         await ReloadShiftsAsync();
         await ReloadOpenShiftsAsync();
@@ -381,6 +389,139 @@ public sealed class SettingsPage : ContentPage
                 new HorizontalStackLayout { Spacing = 8, Children = { account, backup } }
             }
         });
+    }
+
+    private View BuildZarrIntegrationCard()
+    {
+        var save = SmallButton("ذخیره اتصال", "#087F70");
+        save.Clicked += async (_, _) =>
+        {
+            try
+            {
+                await _zarrIntegration.SaveConnectionAsync(
+                    _zarrApiUrl.Text ?? string.Empty,
+                    _zarrToken.Text);
+                _zarrToken.Text = string.Empty;
+                _zarrIntegrationStatus.Text = "نشانی سرور و کلید اتصال در فضای امن ذخیره شدند.";
+                await LoadZarrIntegrationSettingsAsync();
+            }
+            catch (Exception ex)
+            {
+                _zarrIntegrationStatus.Text = "ذخیره اتصال انجام نشد: " + ex.Message;
+            }
+        };
+
+        var sync = SmallButton("همگام‌سازی کالا و موجودی", "#2457C5");
+        sync.Clicked += async (_, _) =>
+        {
+            try
+            {
+                sync.IsEnabled = false;
+                var result = await _zarrIntegration.SyncAsync();
+                _zarrIntegrationStatus.Text = "همگام‌سازی موفق؛ " +
+                    result.ProductCount.ToString(CultureInfo.InvariantCulture) +
+                    " کالا دریافت شد.";
+                _zarrSnapshotSummary.Text =
+                    "انبار: " + result.WarehouseName +
+                    " | کالاهای دارای موجودی: " +
+                    result.InStockProductCount.ToString(CultureInfo.InvariantCulture) +
+                    " | زمان: " + result.SyncedAtUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm");
+            }
+            catch (Exception ex)
+            {
+                _zarrIntegrationStatus.Text = "همگام‌سازی انجام نشد: " + ex.Message;
+            }
+            finally
+            {
+                sync.IsEnabled = true;
+            }
+        };
+
+        var disconnect = SmallButton("قطع اتصال", "#B42318");
+        disconnect.Clicked += async (_, _) =>
+        {
+            var confirmed = await DisplayAlert(
+                "قطع اتصال زر",
+                "کلید دسترسی حذف و snapshot محلی کاتالوگ و موجودی پاک می‌شود. ادامه می‌دهید؟",
+                "قطع اتصال",
+                "انصراف");
+            if (!confirmed) return;
+
+            try
+            {
+                await _zarrIntegration.DisconnectAsync();
+                _zarrApiUrl.Text = string.Empty;
+                _zarrToken.Text = string.Empty;
+                _zarrIntegrationStatus.Text = "اتصال زر قطع شد.";
+                _zarrSnapshotSummary.Text = string.Empty;
+            }
+            catch (Exception ex)
+            {
+                _zarrIntegrationStatus.Text = "قطع اتصال کامل نشد: " + ex.Message;
+            }
+        };
+
+        return Card(new VerticalStackLayout
+        {
+            Spacing = 9,
+            Children =
+            {
+                SectionTitle("اتصال به زر | انبار مادر", "⇄"),
+                new Label
+                {
+                    Text = "کاتالوگ کالا و موجودی انبار انتخاب‌شده در زر را به‌صورت snapshot خواندنی دریافت کنید.",
+                    FontSize = 11,
+                    TextColor = Color.FromArgb("#64748B")
+                },
+                _zarrApiUrl,
+                _zarrToken,
+                new HorizontalStackLayout
+                {
+                    Spacing = 7,
+                    Children = { save, sync, disconnect }
+                },
+                _zarrIntegrationStatus,
+                _zarrSnapshotSummary,
+                new Label
+                {
+                    Text = "در این مرحله اطلاعات فقط خوانده و ذخیره می‌شوند؛ فروش و مرجوعی مال هنوز به اسناد زر ارسال نمی‌شوند. برای اتصال بین دستگاه‌ها، API زر باید روی HTTPS در دسترس باشد.",
+                    FontSize = 10,
+                    TextColor = Color.FromArgb("#9A6B00")
+                }
+            }
+        });
+    }
+
+    private async Task LoadZarrIntegrationSettingsAsync()
+    {
+        try
+        {
+            _zarrApiUrl.Text = await _zarrIntegration.GetApiBaseUrlAsync() ?? string.Empty;
+            var hasToken = await _zarrIntegration.HasSavedTokenAsync();
+            _zarrToken.Placeholder = hasToken
+                ? "کلید محرمانه در SecureStorage ذخیره شده است"
+                : "zarr_int_...";
+            var lastSync = await _zarrIntegration.GetLastSyncAsync();
+            var warehouse = await _zarrIntegration.GetWarehouseNameAsync();
+            var snapshot = await _db.GetZarrSnapshotAsync();
+
+            _zarrSnapshotSummary.Text = snapshot.Count == 0
+                ? "هنوز snapshot از زر دریافت نشده است."
+                : "انبار: " + (warehouse ?? "نامشخص") +
+                  " | کالاهای همگام‌شده: " +
+                  snapshot.Count.ToString(CultureInfo.InvariantCulture) +
+                  " | آخرین همگام‌سازی: " + (lastSync ?? "نامشخص");
+            if (string.IsNullOrWhiteSpace(_zarrIntegrationStatus.Text))
+            {
+                _zarrIntegrationStatus.Text = hasToken
+                    ? "کلید اتصال به‌صورت امن ذخیره شده است."
+                    : "هنوز اتصال زر پیکربندی نشده است.";
+            }
+        }
+        catch (Exception ex)
+        {
+            _zarrIntegrationStatus.Text = "خواندن وضعیت اتصال انجام نشد: " + ex.Message;
+        }
     }
 
     private async Task LoadSettingsAsync()
