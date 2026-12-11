@@ -961,6 +961,8 @@ public sealed class DesktopSalesView : ContentView
         _cartView.ItemsSource = null;
         _cartView.ItemsSource = _cart.ToList();
         var quantity = _cart.Sum(x => x.Quantity);
+        var subtotal = _cart.Sum(x => x.Total);
+        if (_discount > subtotal) _discount = subtotal;
         _cartCount.Text = $"{ToPersianDigits(quantity.ToString(CultureInfo.InvariantCulture))} قلم";
         _discountButton.Text = _discount == 0 ? "اعمال تخفیف" : $"تخفیف: {Money.Format(_discount)}";
         UpdateSummary();
