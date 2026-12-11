@@ -70,15 +70,19 @@ public sealed class SettingsPage : ContentPage
             FlowDirection = FlowDirection.LeftToRight,
             HorizontalOptions = LayoutOptions.Fill
         };
+        bool? lastWideLayout = null;
 
         void ArrangeColumns()
         {
             if (columns.Width <= 0) return;
+            var wideLayout = columns.Width >= 980;
+            if (lastWideLayout == wideLayout) return;
+            lastWideLayout = wideLayout;
             columns.Children.Clear();
             columns.RowDefinitions.Clear();
             columns.ColumnDefinitions.Clear();
 
-            if (columns.Width >= 980)
+            if (wideLayout)
             {
                 columns.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1.12, GridUnitType.Star)));
                 columns.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1, GridUnitType.Star)));
