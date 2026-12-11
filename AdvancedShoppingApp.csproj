@@ -29,6 +29,4 @@
     <PackageReference Include="Xamarin.AndroidX.Tracing.Tracing" Version="1.3.0.4" />
     <PackageReference Include="Xamarin.AndroidX.Tracing.Tracing.Ktx" Version="1.3.0.4" />
   </ItemGroup>
-  <ItemGroup>
-  </ItemGroup>
 </Project>
