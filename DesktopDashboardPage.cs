@@ -18,6 +18,7 @@ public sealed class DesktopDashboardPage : ContentPage
         _database = database;
         _mobileSales = mobileSales;
         Title = "MAAL | داشبورد";
+        NavigationPage.SetHasNavigationBar(this, false);
         FlowDirection = FlowDirection.RightToLeft;
         BackgroundColor = Color.FromArgb("#F3F6FB");
 
