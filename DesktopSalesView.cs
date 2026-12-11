@@ -327,7 +327,7 @@ public sealed class DesktopSalesView : ContentView
             Children =
             {
                 new Label { Text = "سبد خرید فعلی", FontSize = 19, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#172B4D") },
-                new Label { Text = "فاکتور جدید", FontSize = 10, TextColor = Color.FromArgb("#64748B") }
+                _cartCount
             }
         };
         header.Children.Add(titleStack);
@@ -505,7 +505,7 @@ public sealed class DesktopSalesView : ContentView
         {
             var image = new Image { Aspect = Aspect.AspectFill };
             image.SetBinding(Image.SourceProperty, nameof(Product.ImageSourcePath));
-            image.SetBinding(IsVisibleProperty, nameof(Product.HasImage));
+            image.SetBinding(VisualElement.IsVisibleProperty, nameof(Product.HasImage));
 
             var glyph = new Label
             {
@@ -514,7 +514,7 @@ public sealed class DesktopSalesView : ContentView
                 VerticalTextAlignment = TextAlignment.Center
             };
             glyph.SetBinding(Label.TextProperty, nameof(Product.IconGlyph));
-            glyph.SetBinding(IsVisibleProperty, nameof(Product.HasNoImage));
+            glyph.SetBinding(VisualElement.IsVisibleProperty, nameof(Product.HasNoImage));
 
             var imageGrid = new Grid { WidthRequest = 70, HeightRequest = 70, Children = { image, glyph } };
             var imageBorder = new Border
@@ -600,7 +600,7 @@ public sealed class DesktopSalesView : ContentView
         {
             var image = new Image { Aspect = Aspect.AspectFill };
             image.SetBinding(Image.SourceProperty, nameof(CartLine.ImageSourcePath));
-            image.SetBinding(IsVisibleProperty, nameof(CartLine.HasImage));
+            image.SetBinding(VisualElement.IsVisibleProperty, nameof(CartLine.HasImage));
             var fallback = new Label
             {
                 Text = "📦",
@@ -608,7 +608,7 @@ public sealed class DesktopSalesView : ContentView
                 HorizontalTextAlignment = TextAlignment.Center,
                 VerticalTextAlignment = TextAlignment.Center
             };
-            fallback.SetBinding(IsVisibleProperty, new Binding(nameof(CartLine.HasImage), converter: new InverseBooleanConverter()));
+            fallback.SetBinding(VisualElement.IsVisibleProperty, new Binding(nameof(CartLine.HasImage), converter: new InverseBooleanConverter()));
             var imageBox = new Border
             {
                 WidthRequest = 46,
@@ -688,7 +688,7 @@ public sealed class DesktopSalesView : ContentView
     {
         return new Border
         {
-            Padding = padding,
+            Padding = new Thickness(padding),
             Background = new SolidColorBrush(Colors.White),
             Stroke = new SolidColorBrush(Color.FromArgb("#E1E7F0")),
             StrokeThickness = 1,
