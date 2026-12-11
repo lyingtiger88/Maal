@@ -668,7 +668,8 @@ public sealed class StoreDatabase
         var fromUtc = fromLocal.ToUniversalTime();
         var toUtc = toLocal.ToUniversalTime();
         var sales = await _db.Table<Sale>().Where(s => s.SoldAtUtc >= fromUtc && s.SoldAtUtc < toUtc).ToListAsync();
-        var totalSales = sales.Sum(s => s.TotalAmount);
+        // VAT is collected on behalf of the tax authority and is not store revenue.
+        var totalSales = sales.Sum(s => s.TotalAmount - s.TaxAmount);
         var totalCost = sales.Sum(s => s.TotalCost);
         return (totalSales, totalCost, totalSales - totalCost, sales.Count);
     }
