@@ -38,7 +38,7 @@ public partial class App : Application
         }
     }
 
-    // AndroidX tracing versions are aligned in AdvancedShoppingApp.csproj for Android AOT builds.
+    // AndroidX tracing packages are version-aligned and scoped to the Android target in AdvancedShoppingApp.csproj.
     private static async Task MonitorZarrIntegrationAsync(
         StoreDatabase database,
         SubscriptionService subscriptionService)
