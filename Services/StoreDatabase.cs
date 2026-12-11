@@ -58,20 +58,34 @@ public sealed class StoreDatabase
             await _db.CreateTableAsync<StockMovement>();
             await _db.CreateTableAsync<StoreExpense>();
             await _db.CreateTableAsync<StoreReminder>();
-            foreach (var categoryName in new[] { "کنسروها", "حبوبات", "لبنیات", "نوشیدنی‌ها", "تنقلات", "مواد شوینده", "برنج و غلات", "روغن و چاشنی", "مواد پروتئینی", "بهداشت شخصی" })
+            var categorySeed = await _db.Table<AppSetting>()
+                .Where(x => x.Key == "catalog.defaultCategoriesSeeded")
+                .FirstOrDefaultAsync();
+            if (categorySeed is null)
             {
-                if (await _db.Table<ProductCategory>().Where(x => x.Name == categoryName).CountAsync() == 0)
-                    await _db.InsertAsync(new ProductCategory { Name = categoryName });
+                foreach (var categoryName in new[] { "کنسروها", "حبوبات", "لبنیات", "نوشیدنی‌ها", "تنقلات", "مواد شوینده", "برنج و غلات", "روغن و چاشنی", "مواد پروتئینی", "بهداشت شخصی" })
+                {
+                    if (await _db.Table<ProductCategory>().Where(x => x.Name == categoryName).CountAsync() == 0)
+                        await _db.InsertAsync(new ProductCategory { Name = categoryName });
+                }
+                await _db.InsertAsync(new AppSetting { Key = "catalog.defaultCategoriesSeeded", Value = "true" });
             }
 
-            if (await _db.Table<ShiftDefinition>().CountAsync() == 0)
+            var shiftSeed = await _db.Table<AppSetting>()
+                .Where(x => x.Key == "shifts.defaultDefinitionsSeeded")
+                .FirstOrDefaultAsync();
+            if (shiftSeed is null)
             {
-                await _db.InsertAllAsync(new[]
+                if (await _db.Table<ShiftDefinition>().CountAsync() == 0)
                 {
-                    new ShiftDefinition { Name = "شیفت صبح", StartTime = "08:00", EndTime = "16:00" },
-                    new ShiftDefinition { Name = "شیفت عصر", StartTime = "16:00", EndTime = "00:00" },
-                    new ShiftDefinition { Name = "شیفت شب", StartTime = "00:00", EndTime = "08:00" }
-                });
+                    await _db.InsertAllAsync(new[]
+                    {
+                        new ShiftDefinition { Name = "شیفت صبح", StartTime = "08:00", EndTime = "16:00" },
+                        new ShiftDefinition { Name = "شیفت عصر", StartTime = "16:00", EndTime = "00:00" },
+                        new ShiftDefinition { Name = "شیفت شب", StartTime = "00:00", EndTime = "08:00" }
+                    });
+                }
+                await _db.InsertAsync(new AppSetting { Key = "shifts.defaultDefinitionsSeeded", Value = "true" });
             }
 
             _initialized = true;
