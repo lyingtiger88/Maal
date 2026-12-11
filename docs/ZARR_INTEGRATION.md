@@ -13,7 +13,7 @@ MAAL can connect to a Zarr company and receive a read-only snapshot of its produ
 5. Copy the one-time token and the reachable HTTPS API URL into MAAL Settings → اتصال به زر.
 6. Save and run a synchronization.
 
-The token is stored using MAUI SecureStorage. The API URL and sync metadata are stored in MAAL's local SQLite settings table.
+The token is stored using MAUI SecureStorage. The API URL and sync metadata are stored in MAAL's local SQLite settings table. While MAAL is running and its subscription permits writes, it performs an initial pull and then refreshes the snapshot every 15 minutes. A manual sync is also available in Settings.
 
 ## Imported data
 
