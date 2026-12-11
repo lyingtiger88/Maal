@@ -112,7 +112,8 @@ public sealed class SubscriptionService
                     record.StartedAtUtc + SubscriptionDuration);
             }
 
-            if (now > record.LastSeenUtc)
+            // Avoid writing to secure storage on every status refresh.
+            if (now - record.LastSeenUtc >= TimeSpan.FromMinutes(1))
             {
                 record.LastSeenUtc = now;
 
@@ -209,6 +210,8 @@ public sealed class SubscriptionService
 
     private sealed class SubscriptionRecord
     {
+        public SubscriptionRecord() { }
+
         public DateTimeOffset StartedAtUtc { get; set; }
         public DateTimeOffset LastSeenUtc { get; set; }
         public bool IsBlocked { get; set; }
