@@ -11,14 +11,15 @@ namespace AdvancedShoppingApp.Services;
 /// </summary>
 public sealed class SubscriptionService
 {
-    private const string StorageKey = "maal.subscription.state.v1";
     private static readonly TimeSpan ClockRollbackTolerance = TimeSpan.FromMinutes(2);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
 #if DEBUG
+    private const string StorageKey = "maal.subscription.debug.v1";
     private static readonly TimeSpan SubscriptionDuration = TimeSpan.FromMinutes(5);
     public const bool IsTestMode = true;
 #else
+    private const string StorageKey = "maal.subscription.release.v1";
     private static readonly TimeSpan SubscriptionDuration = TimeSpan.FromDays(40);
     public const bool IsTestMode = false;
 #endif
