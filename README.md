@@ -21,7 +21,7 @@
 - ذخیره محلی اطلاعات با SQLite
 - کنترل اشتراک زمان‌دار: پنج دقیقه در Debug برای تست و چهل روز در Release
 - پس از انقضای اشتراک، عملیات تغییردهنده اطلاعات در لایه دیتابیس مسدود می‌شود و اطلاعات قبلی قابل مشاهده می‌ماند
-- گردش‌کار GitHub Actions برای ساخت نسخه ویندوز x64 در دو حالت Debug و Release و ساخت APK اندروید با .NET 9
+- گردش‌کار GitHub Actions برای ساخت نسخه ویندوز x64 در دو حالت Debug و Release و ساخت APK اندروید با .NET 10
 
 ### قابلیت‌های برنامه‌ریزی‌شده
 - فاکتور چندقلمی، تاریخچه فاکتورها و چاپ/PDF
@@ -37,7 +37,7 @@
 - هدف‌ها: Windows و Android
 
 ## پیش‌نیازها
-- .NET 9 SDK
+- .NET 10 SDK
 - نصب workloadهای لازم برای MAUI و پلتفرم هدف
 - برای ساخت نسخه ویندوز: محیط سازگار ویندوز و ابزارهای توسعه لازم
 - برای ساخت نسخه اندروید: Android SDK و ابزارهای موردنیاز MAUI
@@ -61,13 +61,13 @@ dotnet workload install maui
 
 ```bash
 dotnet restore
-dotnet build -f net9.0-windows10.0.19041.0
+dotnet build -f net10.0-windows10.0.19041.0
 ```
 
 ساخت پروژه برای اندروید:
 
 ```bash
-dotnet build -f net9.0-android
+dotnet build -f net10.0-android
 ```
 
 دستورها به نصب بودن SDK، workloadها و ابزارهای پلتفرم وابسته‌اند. بیلد خودکار در GitHub Actions نیز تنظیم شده است؛ پس از موفقیت اجرای workflow ویندوز، فایل‌های MAAL-Windows-Debug-x64 و MAAL-Windows-Release-x64 را از بخش Actions → اجرای Build MAAL for Windows → Artifacts دریافت کنید. نسخه Debug دارای مهلت پنج‌دقیقه‌ای آزمایشی است؛ نسخه Release مهلت چهل‌روزه دارد. APK اندروید نیز از workflow جداگانه Build Android APK دریافت می‌شود.
@@ -118,15 +118,15 @@ The repository is at the initial MVP stage. Basic UI, data models, and local per
 
 ## Requirements and build
 
-Install the .NET 9 SDK and the MAUI workloads required for your target platform.
+Install the .NET 10 SDK and the MAUI workloads required for your target platform.
 
 ```bash
 dotnet --info
 dotnet workload list
 dotnet workload install maui
 dotnet restore
-dotnet build -f net9.0-windows10.0.19041.0
-dotnet build -f net9.0-android
+dotnet build -f net10.0-windows10.0.19041.0
+dotnet build -f net10.0-android
 ```
 
 Build commands depend on the installed SDK, workloads, and platform tools. GitHub Actions publishes MAAL-Windows-Debug-x64 (five-minute test subscription) and MAAL-Windows-Release-x64 (forty-day subscription) as separate Windows artifacts. The Android APK is produced by its separate workflow.
