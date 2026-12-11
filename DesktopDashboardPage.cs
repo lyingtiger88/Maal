@@ -83,11 +83,11 @@ public sealed class DesktopDashboardPage : ContentPage
             HorizontalOptions = LayoutOptions.Center,
             Children =
             {
-                NavItem("داشبورد", "\\uE80F", async () => { await _salesView.RefreshAsync(); }, true),
-                NavItem("منوی برنامه", "\\uE71D", OpenProgramMenuAsync),
-                NavItem("تاریخچه", "\\uE81C", OpenHistoryAsync),
-                NavItem("محصولات موجود", "\\uE719", OpenInventoryAsync),
-                NavItem("تنظیمات برنامه", "\\uE713", OpenSettingsAsync)
+                NavItem("داشبورد", "\uE80F", async () => { await _salesView.RefreshAsync(); }, true),
+                NavItem("منوی برنامه", "\uE71D", OpenProgramMenuAsync),
+                NavItem("تاریخچه", "\uE81C", OpenHistoryAsync),
+                NavItem("محصولات موجود", "\uE719", OpenInventoryAsync),
+                NavItem("تنظیمات برنامه", "\uE713", OpenSettingsAsync)
             }
         };
 
@@ -105,7 +105,7 @@ public sealed class DesktopDashboardPage : ContentPage
                 VerticalOptions = LayoutOptions.Center,
                 Children =
                 {
-                    new Label { Text = "\\uE7F4", FontFamily = "Segoe MDL2 Assets", FontSize = 21, TextColor = Color.FromArgb("#2457C5"), VerticalTextAlignment = TextAlignment.Center },
+                    new Label { Text = "\uE7F4", FontFamily = "Segoe MDL2 Assets", FontSize = 21, TextColor = Color.FromArgb("#2457C5"), VerticalTextAlignment = TextAlignment.Center },
                     new VerticalStackLayout { Spacing = 1, Children = { _storeName, _storeMeta } }
                 }
             }
@@ -132,7 +132,7 @@ public sealed class DesktopDashboardPage : ContentPage
                         Background = new SolidColorBrush(Color.FromArgb("#E8F0FF")),
                         StrokeThickness = 0,
                         StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(18) },
-                        Content = new Label { Text = "\\uE77B", FontFamily = "Segoe MDL2 Assets", FontSize = 17, TextColor = Color.FromArgb("#2457C5"), HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center }
+                        Content = new Label { Text = "\uE77B", FontFamily = "Segoe MDL2 Assets", FontSize = 17, TextColor = Color.FromArgb("#2457C5"), HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center }
                     },
                     new VerticalStackLayout { Spacing = 1, Children = { _cashierName, _cashierMeta } }
                 }
