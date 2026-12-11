@@ -49,7 +49,7 @@ public sealed class WelcomePage : ContentPage
             // Remember successful first login on this installation.
             await _db.SetSettingAsync("startup.mode", "account");
             await _db.SetSettingAsync("startup.completed", "true");
-            Application.Current!.MainPage = new AppTabsPage(_db, _sales);
+            Application.Current!.MainPage = App.CreateHomePage(_db, _sales);
         }
         catch (Exception ex) { _message.Text = ex.Message; }
     }
@@ -63,7 +63,7 @@ public sealed class WelcomePage : ContentPage
         }
         await _db.SetSettingAsync("startup.mode", "offline");
         await _db.SetSettingAsync("startup.completed", "true");
-        Application.Current!.MainPage = new AppTabsPage(_db, _sales);
+        Application.Current!.MainPage = App.CreateHomePage(_db, _sales);
     }
 }
 
@@ -87,7 +87,7 @@ public sealed class RegisterPage : ContentPage
             {
                 await db.CreateLocalAccountAsync(username.Text ?? "", displayName.Text ?? "", password.Text ?? "");
                 await db.SetSettingAsync("startup.completed", "true");
-                Application.Current!.MainPage = new AppTabsPage(db, sales);
+                Application.Current!.MainPage = App.CreateHomePage(db, sales);
             }
             catch (Exception ex) { error.Text = ex.Message; }
         };
