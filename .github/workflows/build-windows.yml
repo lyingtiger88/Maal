@@ -14,10 +14,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: maal-windows-${{ github.ref }}-${{ matrix.configuration }}
-  cancel-in-progress: true
-
 jobs:
   build-windows:
     runs-on: windows-2022
