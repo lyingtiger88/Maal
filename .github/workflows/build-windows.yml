@@ -1,0 +1,61 @@
+name: Build MAAL for Windows
+
+on:
+  push:
+    branches:
+      - feature/store-mvp
+    paths:
+      - '**.cs'
+      - '**.xaml'
+      - '**.csproj'
+      - '.github/workflows/build-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maal-windows-${{ github.ref }}-${{ matrix.configuration }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [Debug, Release]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Install MAUI Windows and Android workloads
+        run: dotnet workload install maui-windows maui-android
+
+      - name: Restore
+        run: dotnet restore AdvancedShoppingApp.csproj
+
+      - name: Publish Windows x64
+        shell: pwsh
+        run: |
+          $output = "artifacts/MAAL-Windows-${{ matrix.configuration }}-x64"
+          dotnet publish AdvancedShoppingApp.csproj -f net9.0-windows10.0.19041.0 -c ${{ matrix.configuration }} -r win-x64 --self-contained true -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -o $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path $output)) { throw "Publish output folder was not created." }
+          if (-not (Get-ChildItem $output -File -Recurse | Select-Object -First 1)) { throw "Publish output is empty." }
+          Compress-Archive -Path "$output/*" -DestinationPath "artifacts/MAAL-Windows-${{ matrix.configuration }}-x64.zip" -Force
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: MAAL-Windows-${{ matrix.configuration }}-x64
+          path: artifacts/MAAL-Windows-${{ matrix.configuration }}-x64.zip
+          if-no-files-found: error
+          retention-days: 14
