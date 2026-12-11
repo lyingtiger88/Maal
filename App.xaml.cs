@@ -26,11 +26,31 @@ public partial class App : Application
                     if (!subscription.CanWrite)
                         _ = startPage.DisplayAlert("MAAL", subscription.GetMessage("fa"), "باشه");
                 });
+
+                _ = MonitorSubscriptionAsync(startPage, subscriptionService);
             }
             catch
             {
                 MainThread.BeginInvokeOnMainThread(() => MainPage = new NavigationPage(new WelcomePage(db, sales)));
             }
+        }
+    }
+
+    private static async Task MonitorSubscriptionAsync(Page page, SubscriptionService subscriptionService)
+    {
+        while (true)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5));
+
+            var status = await subscriptionService.GetStatusAsync();
+            if (status.CanWrite)
+                continue;
+
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                _ = page.DisplayAlert("MAAL", status.GetMessage("fa"), "باشه");
+            });
+            return;
         }
     }
 }
