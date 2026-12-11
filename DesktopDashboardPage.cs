@@ -83,11 +83,11 @@ public sealed class DesktopDashboardPage : ContentPage
             HorizontalOptions = LayoutOptions.Center,
             Children =
             {
-                NavButton("داشبورد", "⌂", async () => { await _salesView.RefreshAsync(); }, true),
-                NavButton("منوی برنامه", "▦", OpenProgramMenuAsync),
-                NavButton("تاریخچه", "◷", OpenHistoryAsync),
-                NavButton("محصولات موجود", "⬡", OpenInventoryAsync),
-                NavButton("تنظیمات برنامه", "⚙", OpenSettingsAsync)
+                NavItem("داشبورد", "\\uE80F", async () => { await _salesView.RefreshAsync(); }, true),
+                NavItem("منوی برنامه", "\\uE71D", OpenProgramMenuAsync),
+                NavItem("تاریخچه", "\\uE81C", OpenHistoryAsync),
+                NavItem("محصولات موجود", "\\uE719", OpenInventoryAsync),
+                NavItem("تنظیمات برنامه", "\\uE713", OpenSettingsAsync)
             }
         };
 
@@ -105,7 +105,7 @@ public sealed class DesktopDashboardPage : ContentPage
                 VerticalOptions = LayoutOptions.Center,
                 Children =
                 {
-                    new Label { Text = "▤", FontSize = 23, TextColor = Color.FromArgb("#2457C5"), VerticalTextAlignment = TextAlignment.Center },
+                    new Label { Text = "\\uE7F4", FontFamily = "Segoe MDL2 Assets", FontSize = 21, TextColor = Color.FromArgb("#2457C5"), VerticalTextAlignment = TextAlignment.Center },
                     new VerticalStackLayout { Spacing = 1, Children = { _storeName, _storeMeta } }
                 }
             }
@@ -132,7 +132,7 @@ public sealed class DesktopDashboardPage : ContentPage
                         Background = new SolidColorBrush(Color.FromArgb("#E8F0FF")),
                         StrokeThickness = 0,
                         StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(18) },
-                        Content = new Label { Text = "●", FontSize = 16, TextColor = Color.FromArgb("#2457C5"), HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center }
+                        Content = new Label { Text = "\\uE77B", FontFamily = "Segoe MDL2 Assets", FontSize = 17, TextColor = Color.FromArgb("#2457C5"), HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center }
                     },
                     new VerticalStackLayout { Spacing = 1, Children = { _cashierName, _cashierMeta } }
                 }
@@ -176,23 +176,44 @@ public sealed class DesktopDashboardPage : ContentPage
         };
     }
 
-    private static Button NavButton(string title, string glyph, Func<Task> action, bool selected = false)
+    private static View NavItem(string title, string glyph, Func<Task> action, bool selected = false)
     {
-        var button = new Button
+        var icon = new Label
         {
-            Text = $"{glyph}  {title}",
-            FontSize = 12,
-            FontAttributes = selected ? FontAttributes.Bold : FontAttributes.None,
-            Padding = new Thickness(11, 9),
-            CornerRadius = 11,
-            HeightRequest = 44,
-            BackgroundColor = selected ? Color.FromArgb("#E8F0FF") : Colors.Transparent,
-            TextColor = selected ? Color.FromArgb("#2457C5") : Color.FromArgb("#334155"),
-            BorderColor = selected ? Color.FromArgb("#C9D9FF") : Colors.Transparent,
-            BorderWidth = selected ? 1 : 0
+            Text = glyph,
+            FontFamily = "Segoe MDL2 Assets",
+            FontSize = 16,
+            TextColor = selected ? Color.FromArgb("#2457C5") : Color.FromArgb("#64748B"),
+            VerticalTextAlignment = TextAlignment.Center
         };
-        button.Clicked += async (_, _) => await action();
-        return button;
+        var caption = new Label
+        {
+            Text = title,
+            FontSize = 11,
+            FontAttributes = selected ? FontAttributes.Bold : FontAttributes.None,
+            TextColor = selected ? Color.FromArgb("#2457C5") : Color.FromArgb("#334155"),
+            VerticalTextAlignment = TextAlignment.Center
+        };
+        var item = new Border
+        {
+            Padding = new Thickness(10, 7),
+            HeightRequest = 42,
+            Background = new SolidColorBrush(selected ? Color.FromArgb("#E8F0FF") : Colors.Transparent),
+            Stroke = new SolidColorBrush(selected ? Color.FromArgb("#C9D9FF") : Colors.Transparent),
+            StrokeThickness = selected ? 1 : 0,
+            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(10) },
+            Content = new HorizontalStackLayout
+            {
+                FlowDirection = FlowDirection.RightToLeft,
+                Spacing = 7,
+                VerticalOptions = LayoutOptions.Center,
+                Children = { icon, caption }
+            }
+        };
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += async (_, _) => await action();
+        item.GestureRecognizers.Add(tap);
+        return item;
     }
 
     private async Task RefreshHeaderAsync()
