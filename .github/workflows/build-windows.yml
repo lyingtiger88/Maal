@@ -9,6 +9,7 @@ on:
       - '**.xaml'
       - '**.csproj'
       - 'global.json'
+      - 'tools/**'
       - '.github/workflows/build-windows.yml'
   workflow_dispatch:
 
@@ -53,11 +54,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path "$output/MAAL.exe")) { throw "Debug MAAL.exe is missing." }
           if ((Get-Item "$output/MAAL.exe").Length -le 0) { throw "Debug MAAL.exe is empty." }
+          $versionInfo = [ordered]@{
+            product = "MAAL"
+            version = "0.1.${{ github.run_number }}"
+            build = [int]"${{ github.run_number }}"
+            commit = $env:GITHUB_SHA
+            builtAtUtc = (Get-Date).ToUniversalTime().ToString("o")
+          }
+          $versionInfo | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$output/version.json" -Encoding utf8
           New-Item -ItemType Directory -Force -Path artifacts | Out-Null
           Compress-Archive -Path "$output/*" -DestinationPath "artifacts/MAAL-Windows-Debug-x64.zip" -Force
           $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path "artifacts/MAAL-Windows-Debug-x64.zip"))
           try {
             if (-not ($zip.Entries | Where-Object { $_.FullName -eq "MAAL.exe" })) { throw "Debug ZIP does not contain MAAL.exe." }
+            if (-not ($zip.Entries | Where-Object { $_.FullName -eq "version.json" })) { throw "Debug ZIP does not contain version.json." }
           } finally { $zip.Dispose() }
 
       - name: Publish Release x64
@@ -68,11 +78,151 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path "$output/MAAL.exe")) { throw "Release MAAL.exe is missing." }
           if ((Get-Item "$output/MAAL.exe").Length -le 0) { throw "Release MAAL.exe is empty." }
+          $versionInfo = [ordered]@{
+            product = "MAAL"
+            version = "0.1.${{ github.run_number }}"
+            build = [int]"${{ github.run_number }}"
+            commit = $env:GITHUB_SHA
+            builtAtUtc = (Get-Date).ToUniversalTime().ToString("o")
+          }
+          $versionInfo | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$output/version.json" -Encoding utf8
           Compress-Archive -Path "$output/*" -DestinationPath "artifacts/MAAL-Windows-Release-x64.zip" -Force
           $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path "artifacts/MAAL-Windows-Release-x64.zip"))
           try {
             if (-not ($zip.Entries | Where-Object { $_.FullName -eq "MAAL.exe" })) { throw "Release ZIP does not contain MAAL.exe." }
+            if (-not ($zip.Entries | Where-Object { $_.FullName -eq "version.json" })) { throw "Release ZIP does not contain version.json." }
           } finally { $zip.Dispose() }
+
+      - name: Build differential mini update
+        id: mini_update
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $miniRoot = "artifacts/mini-update"
+          $miniZip = "artifacts/MAAL-Windows-MiniUpdate.zip"
+          try {
+            if (Test-Path $miniRoot) { Remove-Item $miniRoot -Recurse -Force }
+            if (Test-Path $miniZip) { Remove-Item $miniZip -Force }
+
+            $releaseJson = gh release list --repo $env:GITHUB_REPOSITORY --limit 100 --json tagName,isPrerelease,createdAt
+            if ($LASTEXITCODE -ne 0) { throw "Could not list previous MAAL releases." }
+            $previousReleases = @($releaseJson | ConvertFrom-Json | Where-Object {
+              $_.isPrerelease -and $_.tagName -match '^maal-windows-\d+-\d+$'
+            } | Sort-Object createdAt -Descending | Select-Object -First 1)
+            if ($previousReleases.Count -eq 0) { throw "No previous Windows release is available." }
+
+            $previousRelease = $previousReleases[0]
+            $previousZipDir = "artifacts/previous-release"
+            $previousRoot = "artifacts/previous-extracted"
+            New-Item -ItemType Directory -Force -Path $previousZipDir | Out-Null
+            gh release download $previousRelease.tagName --repo $env:GITHUB_REPOSITORY --pattern "MAAL-Windows-Release-x64.zip" --dir $previousZipDir
+            if ($LASTEXITCODE -ne 0) { throw "Could not download the previous Release package." }
+
+            $previousZip = Join-Path $previousZipDir "MAAL-Windows-Release-x64.zip"
+            if (-not (Test-Path $previousZip)) { throw "Previous Release ZIP was not found." }
+            if (Test-Path $previousRoot) { Remove-Item $previousRoot -Recurse -Force }
+            Expand-Archive -LiteralPath $previousZip -DestinationPath $previousRoot -Force
+
+            $currentRoot = "artifacts/MAAL-Windows-Release-x64"
+            if (-not (Test-Path "$previousRoot/MAAL.exe") -or -not (Test-Path "$currentRoot/MAAL.exe")) {
+              throw "Previous or current package does not contain MAAL.exe at its root."
+            }
+
+            $baseVersion = $null
+            if (Test-Path "$previousRoot/version.json") {
+              $previousVersionInfo = Get-Content -LiteralPath "$previousRoot/version.json" -Raw | ConvertFrom-Json
+              $baseVersion = [string]$previousVersionInfo.version
+            }
+            elseif ($previousRelease.tagName -match '^maal-windows-(\d+)-') {
+              $baseVersion = "0.1.$($Matches[1])"
+            }
+            else {
+              throw "Could not determine the base version."
+            }
+
+            $targetVersion = "0.1.${{ github.run_number }}"
+            $payloadRoot = Join-Path $miniRoot "payload"
+            New-Item -ItemType Directory -Force -Path $payloadRoot | Out-Null
+
+            $previousByPath = @{}
+            $previousFiles = Get-ChildItem -LiteralPath $previousRoot -File -Recurse
+            foreach ($file in $previousFiles) {
+              $relative = $file.FullName.Substring($previousRoot.Length).TrimStart([char[]]@('\','/')).Replace('\','/')
+              $previousByPath[$relative] = $file
+            }
+
+            $currentPaths = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+            $fileEntries = New-Object 'System.Collections.Generic.List[object]'
+            $currentFiles = Get-ChildItem -LiteralPath $currentRoot -File -Recurse
+            foreach ($file in $currentFiles) {
+              $relative = $file.FullName.Substring($currentRoot.Length).TrimStart([char[]]@('\','/')).Replace('\','/')
+              [void]$currentPaths.Add($relative)
+              $newHash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              $baseHash = $null
+
+              if ($previousByPath.ContainsKey($relative)) {
+                $oldHash = (Get-FileHash -LiteralPath $previousByPath[$relative].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+                if ($oldHash -eq $newHash) { continue }
+                $baseHash = $oldHash
+              }
+
+              $destination = Join-Path $payloadRoot ($relative.Replace('/', [IO.Path]::DirectorySeparatorChar))
+              New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
+              Copy-Item -LiteralPath $file.FullName -Destination $destination -Force
+              $fileEntries.Add([pscustomobject]@{
+                path = $relative
+                sha256 = $newHash
+                baseSha256 = $baseHash
+                sizeBytes = [long]$file.Length
+              })
+            }
+
+            $deleteEntries = New-Object 'System.Collections.Generic.List[object]'
+            foreach ($relative in $previousByPath.Keys) {
+              if (-not $currentPaths.Contains($relative)) {
+                $oldFile = $previousByPath[$relative]
+                $oldHash = (Get-FileHash -LiteralPath $oldFile.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+                $deleteEntries.Add([pscustomobject]@{
+                  path = $relative
+                  baseSha256 = $oldHash
+                })
+              }
+            }
+
+            Copy-Item -LiteralPath "tools/Apply-MAAL-MiniUpdate.ps1" -Destination $miniRoot -Force
+            Copy-Item -LiteralPath "tools/Apply-MAAL-MiniUpdate.cmd" -Destination $miniRoot -Force
+
+            $manifest = [ordered]@{
+              schemaVersion = 1
+              product = "MAAL"
+              baseVersion = $baseVersion
+              baseReleaseTag = $previousRelease.tagName
+              targetVersion = $targetVersion
+              targetBuild = [int]"${{ github.run_number }}"
+              createdAtUtc = (Get-Date).ToUniversalTime().ToString("o")
+              files = @($fileEntries.ToArray())
+              deleteFiles = @($deleteEntries.ToArray())
+            }
+            $manifest | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $miniRoot "mini-update-manifest.json") -Encoding utf8
+
+            Compress-Archive -Path "$miniRoot/*" -DestinationPath $miniZip -Force
+            $miniSize = (Get-Item -LiteralPath $miniZip).Length
+            $fullSize = (Get-Item -LiteralPath "artifacts/MAAL-Windows-Release-x64.zip").Length
+            if ($miniSize -ge ($fullSize * 0.75)) {
+              throw "Mini update ($miniSize bytes) is not meaningfully smaller than the full package ($fullSize bytes); skipping the mini asset."
+            }
+
+            "created=true" >> $env:GITHUB_OUTPUT
+            "base_version=$baseVersion" >> $env:GITHUB_OUTPUT
+            "file_count=$($fileEntries.Count)" >> $env:GITHUB_OUTPUT
+            "mini_size=$miniSize" >> $env:GITHUB_OUTPUT
+            Write-Host "Mini update created: $miniSize bytes; $($fileEntries.Count) changed/new files; base $baseVersion."
+          }
+          catch {
+            Write-Warning "Mini update was skipped: $($_.Exception.Message)"
+            "created=false" >> $env:GITHUB_OUTPUT
+          }
 
       - name: Publish private prerelease with Windows installers
         shell: pwsh
@@ -82,14 +232,35 @@ jobs:
           $tag = "maal-windows-${{ github.run_number }}-${{ github.run_attempt }}"
           $debugZip = "artifacts/MAAL-Windows-Debug-x64.zip"
           $releaseZip = "artifacts/MAAL-Windows-Release-x64.zip"
+          $miniZip = "artifacts/MAAL-Windows-MiniUpdate.zip"
           if (-not (Test-Path $debugZip) -or -not (Test-Path $releaseZip)) {
             throw "One or more Windows packages are missing."
           }
-          gh release create $tag "$debugZip#MAAL Windows Debug x64 (5-minute test)" "$releaseZip#MAAL Windows Release x64 (40-day trial)" --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title "MAAL Windows build #${{ github.run_number }}" --notes "Automated private Windows x64 build. Debug: five-minute test mode. Release: forty-day trial mode. Both packages are self-contained."
+
+          $assets = @(
+            "$debugZip#MAAL Windows Debug x64 (5-minute test)"
+            "$releaseZip#MAAL Windows Release x64 (40-day trial)"
+          )
+          $notes = "Automated private Windows x64 build. Debug: five-minute test mode. Release: forty-day trial mode. Both packages are self-contained."
+
+          if ("${{ steps.mini_update.outputs.created }}" -eq "true" -and (Test-Path $miniZip)) {
+            $assets += $miniZip
+            $notes += [Environment]::NewLine + [Environment]::NewLine + "Mini update: download MAAL-Windows-MiniUpdate.zip, extract it directly into the existing folder containing MAAL.exe, then run Apply-MAAL-MiniUpdate.cmd. This patch is compatible with base version ${{ steps.mini_update.outputs.base_version }} only."
+          }
+
+          gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title "MAAL Windows build #${{ github.run_number }}" --notes $notes
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Print download page
         shell: pwsh
         run: |
           $tag = "maal-windows-${{ github.run_number }}-${{ github.run_attempt }}"
-          "Download page: https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$tag" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY
+          $releaseUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$tag"
+          "## MAAL Windows build #${{ github.run_number }}" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          "[Download release packages]($releaseUrl)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          if ("${{ steps.mini_update.outputs.created }}" -eq "true") {
+            $miniUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/MAAL-Windows-MiniUpdate.zip"
+            "[Download Mini Update]($miniUrl)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            "Mini update base version: ${{ steps.mini_update.outputs.base_version }}" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            "Changed/new files: ${{ steps.mini_update.outputs.file_count }}; patch size: ${{ steps.mini_update.outputs.mini_size }} bytes." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          }
