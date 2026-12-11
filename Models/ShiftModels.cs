@@ -46,4 +46,8 @@ public sealed class ShiftAttendance
 
     [Ignore]
     public bool IsOpen => !EndedAtLocal.HasValue;
+
+    [Ignore]
+    public string PickerLabel =>
+        $"{EmployeeName} • {ShiftName} • شروع {StartedAtLocal:HH:mm}";
 }
