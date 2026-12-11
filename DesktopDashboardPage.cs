@@ -1,0 +1,232 @@
+using AdvancedShoppingApp.Services;
+
+namespace AdvancedShoppingApp;
+
+public sealed class DesktopDashboardPage : ContentPage
+{
+    private readonly StoreDatabase _database;
+    private readonly MainPage _mobileSales;
+    private readonly DesktopSalesView _salesView;
+    private readonly Label _storeName = new() { FontSize = 14, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#172B4D") };
+    private readonly Label _storeMeta = new() { FontSize = 11, TextColor = Color.FromArgb("#64748B") };
+    private readonly Label _cashierName = new() { FontSize = 13, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#172B4D") };
+    private readonly Label _cashierMeta = new() { FontSize = 11, TextColor = Color.FromArgb("#64748B") };
+
+    public DesktopDashboardPage(StoreDatabase database, MainPage mobileSales)
+    {
+        _database = database;
+        _mobileSales = mobileSales;
+        Title = "MAAL | داشبورد";
+        FlowDirection = FlowDirection.RightToLeft;
+        BackgroundColor = Color.FromArgb("#F3F6FB");
+
+        _salesView = new DesktopSalesView(_database, this, page => Navigation.PushAsync(page));
+
+        var root = new Grid
+        {
+            Padding = new Thickness(14, 12),
+            RowSpacing = 12,
+            RowDefinitions =
+            {
+                new RowDefinition(new GridLength(78)),
+                new RowDefinition(GridLength.Star)
+            },
+            FlowDirection = FlowDirection.LeftToRight
+        };
+
+        root.Children.Add(BuildHeader());
+        Grid.SetRow(root.Children[^1], 0);
+        root.Children.Add(_salesView);
+        Grid.SetRow(root.Children[^1], 1);
+
+        Content = root;
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        await RefreshHeaderAsync();
+        await _salesView.RefreshAsync();
+    }
+
+    private View BuildHeader()
+    {
+        var brand = new HorizontalStackLayout
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            Spacing = 10,
+            VerticalOptions = LayoutOptions.Center,
+            Children =
+            {
+                new Image { Source = "maal_brand.svg", WidthRequest = 42, HeightRequest = 42, Aspect = Aspect.AspectFit },
+                new VerticalStackLayout
+                {
+                    Spacing = 0,
+                    VerticalOptions = LayoutOptions.Center,
+                    Children =
+                    {
+                        new Label { Text = "MAAL", FontSize = 23, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#102A56") },
+                        new Label { Text = "مدیریت فروشگاه و صندوق فروش", FontSize = 10, TextColor = Color.FromArgb("#64748B") }
+                    }
+                }
+            }
+        };
+
+        var navigation = new HorizontalStackLayout
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            Spacing = 5,
+            VerticalOptions = LayoutOptions.Center,
+            HorizontalOptions = LayoutOptions.Center,
+            Children =
+            {
+                NavButton("داشبورد", "⌂", async () => { await _salesView.RefreshAsync(); }, true),
+                NavButton("منوی برنامه", "▦", OpenProgramMenuAsync),
+                NavButton("تاریخچه", "◷", OpenHistoryAsync),
+                NavButton("محصولات موجود", "⬡", OpenInventoryAsync),
+                NavButton("تنظیمات برنامه", "⚙", OpenSettingsAsync)
+            }
+        };
+
+        var storeCard = new Border
+        {
+            Padding = new Thickness(11, 7),
+            Background = new SolidColorBrush(Color.FromArgb("#F8FAFD")),
+            Stroke = new SolidColorBrush(Color.FromArgb("#E2E8F0")),
+            StrokeThickness = 1,
+            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(14) },
+            Content = new HorizontalStackLayout
+            {
+                FlowDirection = FlowDirection.RightToLeft,
+                Spacing = 8,
+                VerticalOptions = LayoutOptions.Center,
+                Children =
+                {
+                    new Label { Text = "▤", FontSize = 23, TextColor = Color.FromArgb("#2457C5"), VerticalTextAlignment = TextAlignment.Center },
+                    new VerticalStackLayout { Spacing = 1, Children = { _storeName, _storeMeta } }
+                }
+            }
+        };
+
+        var cashierCard = new Border
+        {
+            Padding = new Thickness(10, 7),
+            Background = new SolidColorBrush(Color.FromArgb("#F8FAFD")),
+            Stroke = new SolidColorBrush(Color.FromArgb("#E2E8F0")),
+            StrokeThickness = 1,
+            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(14) },
+            Content = new HorizontalStackLayout
+            {
+                FlowDirection = FlowDirection.RightToLeft,
+                Spacing = 8,
+                VerticalOptions = LayoutOptions.Center,
+                Children =
+                {
+                    new Border
+                    {
+                        WidthRequest = 36,
+                        HeightRequest = 36,
+                        Background = new SolidColorBrush(Color.FromArgb("#E8F0FF")),
+                        StrokeThickness = 0,
+                        StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(18) },
+                        Content = new Label { Text = "●", FontSize = 16, TextColor = Color.FromArgb("#2457C5"), HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center }
+                    },
+                    new VerticalStackLayout { Spacing = 1, Children = { _cashierName, _cashierMeta } }
+                }
+            }
+        };
+
+        var identity = new HorizontalStackLayout
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            Spacing = 8,
+            VerticalOptions = LayoutOptions.Center,
+            Children = { storeCard, cashierCard }
+        };
+
+        var headerGrid = new Grid
+        {
+            Padding = new Thickness(14, 8),
+            ColumnSpacing = 12,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto)
+            },
+            FlowDirection = FlowDirection.LeftToRight
+        };
+        headerGrid.Children.Add(identity);
+        Grid.SetColumn(identity, 0);
+        headerGrid.Children.Add(navigation);
+        Grid.SetColumn(navigation, 1);
+        headerGrid.Children.Add(brand);
+        Grid.SetColumn(brand, 2);
+
+        return new Border
+        {
+            Background = new SolidColorBrush(Colors.White),
+            Stroke = new SolidColorBrush(Color.FromArgb("#E1E7F0")),
+            StrokeThickness = 1,
+            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(18) },
+            Content = headerGrid
+        };
+    }
+
+    private static Button NavButton(string title, string glyph, Func<Task> action, bool selected = false)
+    {
+        var button = new Button
+        {
+            Text = $"{glyph}  {title}",
+            FontSize = 12,
+            FontAttributes = selected ? FontAttributes.Bold : FontAttributes.None,
+            Padding = new Thickness(11, 9),
+            CornerRadius = 11,
+            HeightRequest = 44,
+            BackgroundColor = selected ? Color.FromArgb("#E8F0FF") : Colors.Transparent,
+            TextColor = selected ? Color.FromArgb("#2457C5") : Color.FromArgb("#334155"),
+            BorderColor = selected ? Color.FromArgb("#C9D9FF") : Colors.Transparent,
+            BorderWidth = selected ? 1 : 0
+        };
+        button.Clicked += async (_, _) => await action();
+        return button;
+    }
+
+    private async Task RefreshHeaderAsync()
+    {
+        try
+        {
+            var store = await _database.GetSettingAsync("ui.storeName");
+            var cashier = await _database.GetSettingAsync("ui.cashierName");
+            var shift = await _database.GetSettingAsync("ui.cashierShift");
+
+            _storeName.Text = string.IsNullOrWhiteSpace(store) ? "فروشگاه مرکزی مال" : store;
+            _storeMeta.Text = "مدیریت فروش و موجودی";
+            _cashierName.Text = string.IsNullOrWhiteSpace(cashier) ? "مدیر سیستم" : cashier;
+            _cashierMeta.Text = string.IsNullOrWhiteSpace(shift) ? "صندوق فروش • شیفت فعال" : shift;
+        }
+        catch
+        {
+            _storeName.Text = "فروشگاه مرکزی مال";
+            _storeMeta.Text = "مدیریت فروش و موجودی";
+            _cashierName.Text = "مدیر سیستم";
+            _cashierMeta.Text = "صندوق فروش";
+        }
+    }
+
+    private async Task OpenProgramMenuAsync()
+    {
+        var selected = await DisplayActionSheet("منوی برنامه", "بستن", null,
+            "مدیریت مشتریان و بدهکاران", "پشتیبان‌گیری و بازیابی", "گزارش فروش");
+        if (selected == "مدیریت مشتریان و بدهکاران")
+            await Navigation.PushAsync(new CustomersPage(_database));
+        else if (selected == "پشتیبان‌گیری و بازیابی")
+            await Navigation.PushAsync(new BackupPage(_database));
+        else if (selected == "گزارش فروش")
+            await Navigation.PushAsync(new SalesHistoryPage(_database));
+    }
+
+    private Task OpenHistoryAsync() => Navigation.PushAsync(new SalesHistoryPage(_database));
+    private Task OpenInventoryAsync() => Navigation.PushAsync(new InventoryEntryPage(_database));
+    private Task OpenSettingsAsync() => Navigation.PushAsync(new SettingsPage(_database, _mobileSales));
+}
