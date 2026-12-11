@@ -2,7 +2,7 @@ using AdvancedShoppingApp.Services;
 
 namespace AdvancedShoppingApp;
 
-/// <summary>Primary three-tab navigation shared by Android, iOS, and Windows.</summary>
+/// <summary>Primary three-tab navigation for the mobile experience.</summary>
 public sealed class AppTabsPage : TabbedPage
 {
     public AppTabsPage(StoreDatabase database, MainPage sales)
