@@ -49,7 +49,7 @@ jobs:
         shell: pwsh
         run: |
           $output = "artifacts/MAAL-Windows-${{ matrix.configuration }}-x64"
-          dotnet publish AdvancedShoppingApp.csproj -f net10.0-windows10.0.19041.0 -p:TargetFrameworks=net10.0-windows10.0.19041.0 -c ${{ matrix.configuration }} -r win-x64 --self-contained true --no-restore -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -o $output
+          dotnet publish AdvancedShoppingApp.csproj -f net10.0-windows10.0.19041.0 -p:TargetFrameworks=net10.0-windows10.0.19041.0 -c ${{ matrix.configuration }} -r win-x64 --self-contained true --no-restore -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -p:PublishReadyToRun=false -o $output
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path $output)) { throw "Publish output folder was not created." }
           if (-not (Get-ChildItem $output -File -Recurse | Select-Object -First 1)) { throw "Publish output is empty." }
