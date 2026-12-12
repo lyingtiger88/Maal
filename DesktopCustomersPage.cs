@@ -312,14 +312,16 @@ public sealed class DesktopCustomersPage : ContentPage
 
     private View BuildLeftColumn()
     {
+        var nameField = Field("نام و نام خانوادگی", _name);
+        var phoneField = Field("شماره تلفن", _phone);
         var nameAndPhone = new Grid
         {
             ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
             ColumnSpacing = 9,
             FlowDirection = FlowDirection.RightToLeft,
-            Children = { Field("نام و نام خانوادگی", _name), Field("شماره تلفن", _phone) }
+            Children = { nameField, phoneField }
         };
-        Grid.SetColumn(nameAndPhone.Children[1], 1);
+        Grid.SetColumn(phoneField, 1);
 
         var fields = new VerticalStackLayout
         {
@@ -345,26 +347,24 @@ public sealed class DesktopCustomersPage : ContentPage
             Children = { formHeader, fields, saveRow }
         }, 15);
 
+        var directoryTitle = new VerticalStackLayout
+        {
+            Spacing = 2,
+            Children =
+            {
+                SectionTitle("فهرست مشتریان"),
+                new Label { Text = "برای مشاهده حساب، مشتری را انتخاب کنید.", FontSize = 10, TextColor = Color.FromArgb("#8B96A9") }
+            }
+        };
+        var directoryCount = CountPill();
         var directoryHeader = new Grid
         {
             ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
             FlowDirection = FlowDirection.RightToLeft,
             ColumnSpacing = 8,
-            Children =
-            {
-                new VerticalStackLayout
-                {
-                    Spacing = 2,
-                    Children =
-                    {
-                        SectionTitle("فهرست مشتریان"),
-                        new Label { Text = "برای مشاهده حساب، مشتری را انتخاب کنید.", FontSize = 10, TextColor = Color.FromArgb("#8B96A9") }
-                    }
-                },
-                CountPill()
-            }
+            Children = { directoryTitle, directoryCount }
         };
-        Grid.SetColumn(directoryHeader.Children[1], 1);
+        Grid.SetColumn(directoryCount, 1);
 
         var searchBorder = new Border
         {
@@ -402,44 +402,44 @@ public sealed class DesktopCustomersPage : ContentPage
 
     private View BuildRightColumn()
     {
+        var accountActions = new HorizontalStackLayout
+        {
+            Spacing = 6,
+            Children = { _paymentModeButton, _invoiceModeButton }
+        };
+        var accountTitle = new VerticalStackLayout
+        {
+            Spacing = 3,
+            HorizontalOptions = LayoutOptions.End,
+            Children =
+            {
+                SectionTitle("حساب مشتری", 17),
+                new Label
+                {
+                    Text = "بدهی یا پرداخت جدید را برای مشتری انتخاب‌شده ثبت کنید.",
+                    FontSize = 10,
+                    TextColor = Color.FromArgb("#8B96A9"),
+                    HorizontalTextAlignment = TextAlignment.End
+                }
+            }
+        };
         var accountHeader = new Grid
         {
             ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
             ColumnSpacing = 12,
             FlowDirection = FlowDirection.LeftToRight,
-            Children =
-            {
-                new HorizontalStackLayout
-                {
-                    Spacing = 6,
-                    Children = { _paymentModeButton, _invoiceModeButton }
-                },
-                new VerticalStackLayout
-                {
-                    Spacing = 3,
-                    HorizontalOptions = LayoutOptions.End,
-                    Children =
-                    {
-                        SectionTitle("حساب مشتری", 17),
-                        new Label
-                        {
-                            Text = "بدهی یا پرداخت جدید را برای مشتری انتخاب‌شده ثبت کنید.",
-                            FontSize = 10,
-                            TextColor = Color.FromArgb("#8B96A9"),
-                            HorizontalTextAlignment = TextAlignment.End
-                        }
-                    }
-                }
-            }
+            Children = { accountActions, accountTitle }
         };
-        Grid.SetColumn(accountHeader.Children[1], 1);
+        Grid.SetColumn(accountTitle, 1);
 
-        var summary = new HorizontalStackLayout
+        var summary = new Grid
         {
-            FlowDirection = FlowDirection.RightToLeft,
-            Spacing = 10,
-            Children = { _selectedCustomerCard, _balanceCard }
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
+            ColumnSpacing = 10,
+            FlowDirection = FlowDirection.LeftToRight,
+            Children = { _balanceCard, _selectedCustomerCard }
         };
+        Grid.SetColumn(_selectedCustomerCard, 1);
         _selectedCustomerCard.Content = BuildSelectedCustomerSummary();
         _balanceCard.Content = new VerticalStackLayout
         {
@@ -469,18 +469,16 @@ public sealed class DesktopCustomersPage : ContentPage
         _invoiceTypePanel.Children.Add(paymentTypeTitle);
         _invoiceTypePanel.Children.Add(paymentTypeGrid);
 
+        var amountField = Field("مبلغ *", _amount);
+        var dateField = Field("تاریخ ثبت", _entryDate);
         var amountDate = new Grid
         {
             ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
             ColumnSpacing = 9,
             FlowDirection = FlowDirection.RightToLeft,
-            Children =
-            {
-                Field("مبلغ *", _amount),
-                Field("تاریخ ثبت", _entryDate)
-            }
+            Children = { amountField, dateField }
         };
-        Grid.SetColumn(amountDate.Children[1], 1);
+        Grid.SetColumn(dateField, 1);
 
         var entryCard = Card(new VerticalStackLayout
         {
@@ -496,27 +494,25 @@ public sealed class DesktopCustomersPage : ContentPage
             }
         }, 17);
 
+        var invoicesIcon = IconTile("▤");
+        var invoicesTitle = new VerticalStackLayout
+        {
+            Spacing = 2,
+            HorizontalOptions = LayoutOptions.End,
+            Children =
+            {
+                SectionTitle("فاکتورهای اخیر"),
+                new Label { Text = "آخرین فاکتورها و وضعیت تسویه آن‌ها", FontSize = 10, TextColor = Color.FromArgb("#8B96A9"), HorizontalTextAlignment = TextAlignment.End }
+            }
+        };
         var invoicesHeader = new Grid
         {
             ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
             FlowDirection = FlowDirection.LeftToRight,
             ColumnSpacing = 10,
-            Children =
-            {
-                IconTile("▤"),
-                new VerticalStackLayout
-                {
-                    Spacing = 2,
-                    HorizontalOptions = LayoutOptions.End,
-                    Children =
-                    {
-                        SectionTitle("فاکتورهای اخیر"),
-                        new Label { Text = "آخرین فاکتورها و وضعیت تسویه آن‌ها", FontSize = 10, TextColor = Color.FromArgb("#8B96A9"), HorizontalTextAlignment = TextAlignment.End }
-                    }
-                }
-            }
+            Children = { invoicesIcon, invoicesTitle }
         };
-        Grid.SetColumn(invoicesHeader.Children[1], 1);
+        Grid.SetColumn(invoicesTitle, 1);
 
         var invoicesCard = Card(new VerticalStackLayout
         {
@@ -661,6 +657,32 @@ public sealed class DesktopCustomersPage : ContentPage
                     : "تسویه";
             var statusColor = debtor ? "#D61F3C" : balance < 0 ? "#07856B" : "#8A96A9";
 
+            var status = new Label
+            {
+                Text = statusText,
+                FontSize = 10,
+                FontAttributes = FontAttributes.Bold,
+                TextColor = Color.FromArgb(statusColor),
+                VerticalTextAlignment = TextAlignment.Center,
+                HorizontalTextAlignment = TextAlignment.Start
+            };
+            var avatar = new Border
+            {
+                WidthRequest = 33,
+                HeightRequest = 33,
+                Background = new SolidColorBrush(Color.FromArgb(selected ? "#5038ED" : "#EEF1F7")),
+                StrokeThickness = 0,
+                StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(10) },
+                Content = new Label
+                {
+                    Text = FirstLetter(customer.Name),
+                    FontSize = 14,
+                    FontAttributes = FontAttributes.Bold,
+                    TextColor = Color.FromArgb(selected ? "#FFFFFF" : "#68768B"),
+                    HorizontalTextAlignment = TextAlignment.Center,
+                    VerticalTextAlignment = TextAlignment.Center
+                }
+            };
             var rowGrid = new Grid
             {
                 ColumnDefinitions =
@@ -671,39 +693,10 @@ public sealed class DesktopCustomersPage : ContentPage
                 },
                 FlowDirection = FlowDirection.LeftToRight,
                 ColumnSpacing = 9,
-                Children =
-                {
-                    new Label
-                    {
-                        Text = statusText,
-                        FontSize = 10,
-                        FontAttributes = FontAttributes.Bold,
-                        TextColor = Color.FromArgb(statusColor),
-                        VerticalTextAlignment = TextAlignment.Center,
-                        HorizontalTextAlignment = TextAlignment.Start
-                    },
-                    info,
-                    new Border
-                    {
-                        WidthRequest = 33,
-                        HeightRequest = 33,
-                        Background = new SolidColorBrush(Color.FromArgb(selected ? "#5038ED" : "#EEF1F7")),
-                        StrokeThickness = 0,
-                        StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(10) },
-                        Content = new Label
-                        {
-                            Text = FirstLetter(customer.Name),
-                            FontSize = 14,
-                            FontAttributes = FontAttributes.Bold,
-                            TextColor = Color.FromArgb(selected ? "#FFFFFF" : "#68768B"),
-                            HorizontalTextAlignment = TextAlignment.Center,
-                            VerticalTextAlignment = TextAlignment.Center
-                        }
-                    }
-                }
+                Children = { status, info, avatar }
             };
             Grid.SetColumn(info, 1);
-            Grid.SetColumn(rowGrid.Children[2], 2);
+            Grid.SetColumn(avatar, 2);
 
             var content = new VerticalStackLayout { Spacing = 4, Children = { rowGrid } };
             if (debtor && _ledgerByCustomer.TryGetValue(customer.Id, out var ledger))
