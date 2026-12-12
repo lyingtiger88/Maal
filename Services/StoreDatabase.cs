@@ -1018,20 +1018,27 @@ public sealed class StoreDatabase
                 var candidates = string.IsNullOrWhiteSpace(sku) || !uniqueRemoteSkus.Contains(sku)
                     ? new List<Product>()
                     : products.Where(x =>
-                        !usedLocalIds.Contains(x.Id) &&
                         !string.IsNullOrWhiteSpace(x.Sku) &&
                         string.Equals(x.Sku.Trim(), sku, StringComparison.OrdinalIgnoreCase))
                         .ToList();
+
+                if (candidates.Count != 1 || usedLocalIds.Contains(candidates[0].Id))
+                    candidates.Clear();
 
                 if (candidates.Count == 0 &&
                     !string.IsNullOrWhiteSpace(remote.Barcode) &&
                     uniqueRemoteBarcodes.Contains(remote.Barcode.Trim()))
                 {
-                    candidates = products.Where(x =>
-                        !usedLocalIds.Contains(x.Id) &&
+                    var barcodeCandidates = products.Where(x =>
                         !string.IsNullOrWhiteSpace(x.Barcode) &&
                         string.Equals(x.Barcode.Trim(), remote.Barcode.Trim(), StringComparison.OrdinalIgnoreCase))
                         .ToList();
+
+                    if (barcodeCandidates.Count == 1 &&
+                        !usedLocalIds.Contains(barcodeCandidates[0].Id))
+                    {
+                        candidates = barcodeCandidates;
+                    }
                 }
 
                 if (candidates.Count != 1)
