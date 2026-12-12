@@ -21,7 +21,7 @@ public sealed class ZarrIntegrationService
     private const string LastWarehouseIdKey = "integration.zarr.warehouseId";
 
     private readonly StoreDatabase _database;
-    private readonly HttpClient _httpClient = new() { Timeout = TimeSpan.FromSeconds(20) };
+    private readonly HttpClient _httpClient = new() { Timeout = TimeSpan.FromSeconds(60) };
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
