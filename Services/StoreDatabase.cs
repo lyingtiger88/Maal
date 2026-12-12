@@ -922,7 +922,7 @@ public sealed class StoreDatabase
 
             var sku = remote.Sku?.Trim();
             var candidates = string.IsNullOrWhiteSpace(sku)
-                ? []
+                ? new List<Product>()
                 : products.Where(x =>
                     !usedLocalIds.Contains(x.Id) &&
                     !string.IsNullOrWhiteSpace(x.Sku) &&
