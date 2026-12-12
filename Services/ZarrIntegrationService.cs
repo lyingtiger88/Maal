@@ -68,22 +68,37 @@ public sealed class ZarrIntegrationService
                 "برای اتصال بین دستگاه‌ها، نشانی HTTPS معتبر سرور زر لازم است.");
         }
 
+        var existingToken = await SecureStorage.Default.GetAsync(TokenKey);
+        var effectiveToken = existingToken;
+
         if (!string.IsNullOrWhiteSpace(token))
         {
-            var cleanToken = token.Trim();
-            if (!cleanToken.StartsWith("zarr_int_", StringComparison.Ordinal))
+            effectiveToken = token.Trim();
+            if (!effectiveToken.StartsWith("zarr_int_", StringComparison.Ordinal))
                 throw new InvalidOperationException("کلید اتصال زر معتبر نیست.");
 
-            await SecureStorage.Default.SetAsync(TokenKey, cleanToken);
+            await SecureStorage.Default.SetAsync(TokenKey, effectiveToken);
         }
-        else if (!await HasSavedTokenAsync())
+        else if (string.IsNullOrWhiteSpace(existingToken))
         {
             throw new InvalidOperationException("کلید محرمانه اتصال زر را وارد کنید.");
         }
 
-        await _database.SetSettingAsync(ApiUrlKey, normalizedUrl);
+        var existingApiUrl = await _database.GetSettingAsync(ApiUrlKey);
+        var sameConnection = string.Equals(
+                existingApiUrl?.Trim().TrimEnd('/'),
+                normalizedUrl,
+                StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(existingToken, effectiveToken, StringComparison.Ordinal);
 
-        // A newly saved token may point at a different company or warehouse.
+        await _database.SetSettingAsync(ApiUrlKey, normalizedUrl);
+        if (sameConnection)
+        {
+            await _database.SetSettingAsync(IntegrationEnabledKey, "true");
+            return;
+        }
+
+        // A changed token or API host may point at a different company or warehouse.
         // Invalidate the previous snapshot before allowing any sale write-back.
         await _database.SetSettingAsync(LastSyncKey, string.Empty);
         await _database.SetSettingAsync(WarehouseNameKey, string.Empty);
