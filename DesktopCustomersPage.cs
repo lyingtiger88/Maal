@@ -11,7 +11,8 @@ public sealed class DesktopCustomersPage : ContentPage
 {
     private readonly StoreDatabase _db;
 
-    private readonly Entry _name = MakeEntry("نام و نام خانوادگی مشتری");
+    private readonly Entry _firstName = MakeEntry("مثلاً رضا");
+    private readonly Entry _lastName = MakeEntry("مثلاً احمدی");
     private readonly Entry _phone = MakeEntry("0912 345 6789", Keyboard.Telephone);
     private readonly Entry _address = MakeEntry("شهر، خیابان، پلاک و واحد");
     private readonly Editor _notes = new()
@@ -312,23 +313,24 @@ public sealed class DesktopCustomersPage : ContentPage
 
     private View BuildLeftColumn()
     {
-        var nameField = Field("نام و نام خانوادگی", _name);
-        var phoneField = Field("شماره تلفن", _phone);
-        var nameAndPhone = new Grid
+        var firstNameField = Field("نام *", _firstName);
+        var lastNameField = Field("نام خانوادگی *", _lastName);
+        var firstAndLastName = new Grid
         {
             ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
             ColumnSpacing = 9,
             FlowDirection = FlowDirection.RightToLeft,
-            Children = { nameField, phoneField }
+            Children = { firstNameField, lastNameField }
         };
-        Grid.SetColumn(phoneField, 1);
+        Grid.SetColumn(lastNameField, 1);
 
         var fields = new VerticalStackLayout
         {
             Spacing = 8,
             Children =
             {
-                nameAndPhone,
+                firstAndLastName,
+                Field("شماره تلفن *", _phone),
                 Field("آدرس", _address),
                 Field("توضیحات تکمیلی", _notes)
             }
@@ -903,9 +905,15 @@ public sealed class DesktopCustomersPage : ContentPage
 
     private async Task SaveCustomerAsync()
     {
-        if (string.IsNullOrWhiteSpace(_name.Text))
+        var firstName = _firstName.Text?.Trim() ?? "";
+        var lastName = _lastName.Text?.Trim() ?? "";
+        var phone = _phone.Text?.Trim() ?? "";
+
+        if (string.IsNullOrWhiteSpace(firstName) ||
+            string.IsNullOrWhiteSpace(lastName) ||
+            string.IsNullOrWhiteSpace(phone))
         {
-            await DisplayAlert("نام مشتری", "نام مشتری الزامی است.", "باشه");
+            await DisplayAlert("اطلاعات مشتری", "نام، نام خانوادگی و شماره تلفن الزامی هستند.", "باشه");
             return;
         }
 
@@ -916,8 +924,8 @@ public sealed class DesktopCustomersPage : ContentPage
             var customer = new Customer
             {
                 Id = editingId,
-                Name = _name.Text.Trim(),
-                Phone = _phone.Text?.Trim() ?? "",
+                Name = $"{firstName} {lastName}".Trim(),
+                Phone = phone,
                 Address = _address.Text?.Trim() ?? "",
                 Notes = _notes.Text?.Trim() ?? ""
             };
@@ -938,7 +946,9 @@ public sealed class DesktopCustomersPage : ContentPage
     {
         if (_selectedCustomer is null) return;
         _editingCustomerId = _selectedCustomer.Id;
-        _name.Text = _selectedCustomer.Name;
+        var nameParts = _selectedCustomer.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        _firstName.Text = nameParts.FirstOrDefault() ?? "";
+        _lastName.Text = nameParts.Length > 1 ? string.Join(" ", nameParts.Skip(1)) : "";
         _phone.Text = _selectedCustomer.Phone;
         _address.Text = _selectedCustomer.Address;
         _notes.Text = _selectedCustomer.Notes;
@@ -948,7 +958,8 @@ public sealed class DesktopCustomersPage : ContentPage
     private void ResetCustomerForm()
     {
         _editingCustomerId = 0;
-        _name.Text = "";
+        _firstName.Text = "";
+        _lastName.Text = "";
         _phone.Text = "";
         _address.Text = "";
         _notes.Text = "";

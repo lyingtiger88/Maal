@@ -198,10 +198,14 @@ public partial class MainPage : ContentPage
 
     private async void OnOpenDebtorsClicked(object sender, EventArgs e)
     {
+#if WINDOWS
+        await Navigation.PushAsync(new DesktopCustomersPage(_database));
+#else
         if (Application.Current?.MainPage is AppTabsPage tabs)
             tabs.SelectTab("customers");
         else
             await Navigation.PushAsync(new CustomersPage(_database));
+#endif
     }
 
     private async void OnSettingsClicked(object sender, EventArgs e)
