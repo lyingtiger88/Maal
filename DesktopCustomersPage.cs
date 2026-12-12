@@ -214,8 +214,9 @@ public sealed class DesktopCustomersPage : ContentPage
                     ? entries.Sum(x => x.Amount)
                     : 0m);
 
-            _selectedCustomer = _customers.FirstOrDefault(x => x.Id == selectedId)
-                ?? _selectedCustomer is null ? null : _customers.FirstOrDefault(x => x.Id == _selectedCustomer.Id);
+            _selectedCustomer = selectedId.HasValue
+                ? _customers.FirstOrDefault(x => x.Id == selectedId.Value)
+                : null;
 
             if (_selectedCustomer is null && _customers.Count > 0)
                 _selectedCustomer = _customers[0];
@@ -917,6 +918,7 @@ public sealed class DesktopCustomersPage : ContentPage
 
         try
         {
+            var wasEditing = _editingCustomerId > 0;
             var customer = new Customer
             {
                 Id = _editingCustomerId,
@@ -926,23 +928,15 @@ public sealed class DesktopCustomersPage : ContentPage
                 Notes = _notes.Text?.Trim() ?? ""
             };
             var id = await _db.SaveCustomerAsync(customer);
+            _selectedCustomer = new Customer { Id = id };
             ResetCustomerForm();
-            await RefreshPageAsyncWithSelection(id);
-            await DisplayAlert("مدیریت مشتریان", _editingCustomerId == 0 ? "مشتری با موفقیت ثبت شد." : "اطلاعات مشتری به‌روزرسانی شد.", "باشه");
+            await RefreshPageAsync();
+            await DisplayAlert("مدیریت مشتریان", wasEditing ? "اطلاعات مشتری به‌روزرسانی شد." : "مشتری با موفقیت ثبت شد.", "باشه");
         }
         catch (Exception ex)
         {
             await DisplayAlert("ثبت مشتری", ex.Message, "باشه");
         }
-    }
-
-    private async Task RefreshPageAsyncWithSelection(int customerId)
-    {
-        _selectedCustomer = _customers.FirstOrDefault(x => x.Id == customerId) ?? _selectedCustomer;
-        await RefreshPageAsync();
-        _selectedCustomer = _customers.FirstOrDefault(x => x.Id == customerId) ?? _selectedCustomer;
-        RenderCustomerRows();
-        await RefreshSelectedCustomerAsync();
     }
 
     private void BeginEditSelectedCustomer()
