@@ -940,6 +940,45 @@ public sealed class StoreDatabase
         await _db.DeleteAllAsync<ZarrProductMapping>();
     }
 
+    public async Task SaveZarrProductMappingAsync(string externalProductId, int localProductId)
+    {
+        await EnsureWriteAllowedAsync();
+        await InitializeAsync();
+
+        var remote = await _db.FindAsync<ZarrProductSnapshot>(externalProductId);
+        if (remote is null)
+            throw new InvalidOperationException("کالای زر در snapshot فعلی پیدا نشد.");
+
+        var local = await _db.FindAsync<Product>(localProductId);
+        if (local is null)
+            throw new InvalidOperationException("کالای محلی انتخاب‌شده پیدا نشد.");
+
+        var existingExternal = await _db.FindAsync<ZarrProductMapping>(externalProductId);
+        if (existingExternal is not null)
+        {
+            if (existingExternal.LocalProductId != localProductId)
+                throw new InvalidOperationException("این کالای زر قبلاً به کالای محلی دیگری متصل شده است.");
+            existingExternal.MappingSource = "Manual";
+            existingExternal.UpdatedUtc = DateTime.UtcNow;
+            await _db.UpdateAsync(existingExternal);
+            return;
+        }
+
+        var existingLocal = await _db.Table<ZarrProductMapping>()
+            .Where(x => x.LocalProductId == localProductId)
+            .FirstOrDefaultAsync();
+        if (existingLocal is not null)
+            throw new InvalidOperationException("این کالای محلی قبلاً به کالای دیگری در زر متصل شده است.");
+
+        await _db.InsertAsync(new ZarrProductMapping
+        {
+            ExternalProductId = externalProductId,
+            LocalProductId = localProductId,
+            MappingSource = "Manual",
+            UpdatedUtc = DateTime.UtcNow
+        });
+    }
+
     public async Task<int> AutoMapZarrProductsAsync(IReadOnlyList<ZarrProductSnapshot> snapshots)
     {
         await _zarrMappingLock.WaitAsync();
