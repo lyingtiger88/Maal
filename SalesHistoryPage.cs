@@ -17,7 +17,7 @@ public sealed class SalesHistoryPage : ContentPage
     public SalesHistoryPage(StoreDatabase database)
     {
         _database = database;
-        Title = "تاریخچه فروش";
+        Title = "لیست فروش";
         FlowDirection = FlowDirection.RightToLeft;
         BackgroundColor = Color.FromArgb("#F3F6FB");
 
@@ -83,7 +83,7 @@ public sealed class SalesHistoryPage : ContentPage
             Spacing = 3,
             Children =
             {
-                new Label { Text = "تاریخچه فروش", FontSize = 25, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#172B4D") },
+                new Label { Text = "لیست فروش", FontSize = 25, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#172B4D") },
                 _countLabel
             }
         };
@@ -100,15 +100,29 @@ public sealed class SalesHistoryPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        await RefreshPageAsync();
+    }
+
+    public async Task RefreshPageAsync()
+    {
         try
         {
             var sales = await _database.GetRecentSalesAsync(100);
             _salesView.ItemsSource = sales;
-            _countLabel.Text = $"{sales.Count} فاکتور اخیر";
+            _countLabel.Text = $"{sales.Count} فروش اخیر";
         }
         catch (Exception ex)
         {
-            await DisplayAlert("تاریخچه فروش", ex.Message, "باشه");
+            await DisplayAlert("لیست فروش", ex.Message, "باشه");
+        }
+    }
+
+
+} فاکتور اخیر";
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("لیست فروش", ex.Message, "باشه");
         }
     }
 }

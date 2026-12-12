@@ -251,8 +251,10 @@ public sealed class CustomersPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        await RefreshAsync();
+        await RefreshPageAsync();
     }
+
+    public Task RefreshPageAsync() => RefreshAsync();
 
     private async Task SaveCustomerAsync()
     {

@@ -10,6 +10,8 @@ public partial class MainPage : ContentPage
     private readonly StoreDatabase _database;
     private readonly List<CartLine> _cart = new();
     private bool _loadingSalesCategories;
+    private string _selectedCategory = "همه دسته‌ها";
+    private List<string> _salesCategoryNames = new();
 
     public MainPage(StoreDatabase database)
     {
@@ -20,12 +22,18 @@ public partial class MainPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        await RefreshProductsAsync();
-        await RefreshDashboardAsync();
+        await RefreshPageAsync();
+    }
+
+    public async Task RefreshPageAsync()
+    {
         await RefreshCustomersAsync();
         await RefreshSalesCategoriesAsync();
+        await RefreshProductsAsync();
+        await RefreshDashboardAsync();
         UpdateCart();
     }
+
 
     private async Task RefreshCustomersAsync()
     {
@@ -40,26 +48,67 @@ public partial class MainPage : ContentPage
 
     private async Task RefreshSalesCategoriesAsync()
     {
-        var previous=SalesCategoryFilter.SelectedItem?.ToString();
-        var items=new List<string>{"همه دسته‌ها"};
-        items.AddRange((await _database.GetCategoriesAsync()).Select(x=>x.Name));
-        _loadingSalesCategories=true;
-        SalesCategoryFilter.ItemsSource=items;
-        SalesCategoryFilter.SelectedItem=items.FirstOrDefault(x=>x==previous)??"همه دسته‌ها";
-        _loadingSalesCategories=false;
+        var previous = _selectedCategory;
+        var items = new List<string> { "همه دسته‌ها" };
+        items.AddRange((await _database.GetCategoriesAsync()).Select(x => x.Name));
+        _salesCategoryNames = items;
+        _selectedCategory = items.Contains(previous) ? previous : "همه دسته‌ها";
+
+        _loadingSalesCategories = true;
+        SalesCategoryFilter.ItemsSource = items;
+        SalesCategoryFilter.SelectedItem = _selectedCategory;
+        _loadingSalesCategories = false;
+        RenderCategoryChips();
+    }
+
+    private void RenderCategoryChips()
+    {
+        CategoryChipHost.Children.Clear();
+        foreach (var category in _salesCategoryNames)
+        {
+            var selected = category == _selectedCategory;
+            var chip = new Button
+            {
+                Text = category,
+                FontSize = 11,
+                HeightRequest = 34,
+                MinimumHeightRequest = 34,
+                Padding = new Thickness(14, 4),
+                CornerRadius = 17,
+                BackgroundColor = Color.FromArgb(selected ? "#F18400" : "#FFFFFF"),
+                TextColor = Color.FromArgb(selected ? "#FFFFFF" : "#6F6257"),
+                BorderColor = Color.FromArgb(selected ? "#F18400" : "#F0E4D7"),
+                BorderWidth = selected ? 0 : 1
+            };
+            chip.Clicked += async (_, _) =>
+            {
+                _selectedCategory = category;
+                _loadingSalesCategories = true;
+                SalesCategoryFilter.SelectedItem = category;
+                _loadingSalesCategories = false;
+                RenderCategoryChips();
+                await RefreshProductsAsync();
+            };
+            CategoryChipHost.Children.Add(chip);
+        }
+    }
+
+    private async void OnSalesCategoryChanged(object sender, EventArgs e)
+    {
+        if (_loadingSalesCategories) return;
+        _selectedCategory = SalesCategoryFilter.SelectedItem?.ToString() ?? "همه دسته‌ها";
+        RenderCategoryChips();
         await RefreshProductsAsync();
     }
-    private async void OnSalesCategoryChanged(object sender,EventArgs e)
-    {
-        if(!_loadingSalesCategories)await RefreshProductsAsync();
-    }
+
     private async Task RefreshProductsAsync()
     {
         try
         {
             var products = await _database.GetProductsAsync(SearchBox.Text);
-            var category=SalesCategoryFilter.SelectedItem?.ToString();
-            if(category is not null and not "همه دسته‌ها") products=products.Where(p=>p.Category==category).ToList();
+            if (_selectedCategory is not "همه دسته‌ها")
+                products = products.Where(p => p.Category == _selectedCategory).ToList();
+
             ProductsView.ItemsSource = products;
             CountLabel.Text = $"{ToPersianDigits(products.Count.ToString(CultureInfo.InvariantCulture))} کالا";
         }
@@ -68,6 +117,7 @@ public partial class MainPage : ContentPage
             await DisplayAlert("خطا", ex.Message, "باشه");
         }
     }
+
 
     private async Task RefreshDashboardAsync()
     {
@@ -137,19 +187,25 @@ public partial class MainPage : ContentPage
     private async void OnOpenInventoryClicked(object sender, EventArgs e)
     {
         if (Application.Current?.MainPage is AppTabsPage tabs)
-            tabs.CurrentPage = tabs.Children[1];
+            await tabs.OpenInventoryAsync();
         else
             await Navigation.PushAsync(new InventoryEntryPage(_database));
     }
 
     private async void OnOpenDebtorsClicked(object sender, EventArgs e)
     {
-        await Navigation.PushAsync(new CustomersPage(_database));
+        if (Application.Current?.MainPage is AppTabsPage tabs)
+            tabs.SelectTab("customers");
+        else
+            await Navigation.PushAsync(new CustomersPage(_database));
     }
 
     private async void OnSettingsClicked(object sender, EventArgs e)
     {
-        await Navigation.PushAsync(new SettingsPage(_database, this));
+        if (Application.Current?.MainPage is AppTabsPage tabs)
+            tabs.SelectTab("settings");
+        else
+            await Navigation.PushAsync(new SettingsPage(_database, this));
     }
 
     private async void OnBackupPageClicked(object sender, EventArgs e)
@@ -186,7 +242,7 @@ public partial class MainPage : ContentPage
             return;
         }
         if (existing is null)
-            _cart.Add(new CartLine { ProductId = product.Id, Name = product.Name, Quantity = quantity, UnitPrice = product.SellingPrice });
+            _cart.Add(new CartLine { ProductId = product.Id, Name = product.Name, Quantity = quantity, UnitPrice = product.SellingPrice, ImageFileName = product.ImageFileName });
         else existing.Quantity += quantity;
         UpdateCart();
     }
@@ -195,7 +251,48 @@ public partial class MainPage : ContentPage
     {
         CartView.ItemsSource = null;
         CartView.ItemsSource = _cart.ToList();
-        CartTotalLabel.Text = $"{ToPersianDigits(_cart.Sum(x => x.Quantity).ToString())} قلم • {Money.Format(_cart.Sum(x => x.Total))}";
+        CartTotalLabel.Text = $"{ToPersianDigits(_cart.Sum(x => x.Quantity).ToString())} قلم";
+        CartAmountLabel.Text = Money.Format(_cart.Sum(x => x.Total));
+    }
+
+    private async void OnQuickAddClicked(object sender, EventArgs e)
+    {
+        if (sender is not Button { CommandParameter: Product product }) return;
+
+        var existing = _cart.FirstOrDefault(x => x.ProductId == product.Id);
+        var inCart = existing?.Quantity ?? 0;
+        if (inCart >= product.StockQuantity)
+        {
+            await DisplayAlert("موجودی ناکافی", "موجودی قابل فروش این کالا تمام شده است.", "باشه");
+            return;
+        }
+
+        if (existing is null)
+            _cart.Add(new CartLine
+            {
+                ProductId = product.Id,
+                Name = product.Name,
+                Quantity = 1,
+                UnitPrice = product.SellingPrice,
+                ImageFileName = product.ImageFileName
+            });
+        else
+            existing.Quantity++;
+
+        UpdateCart();
+    }
+
+    private void OnQuickRemoveClicked(object sender, EventArgs e)
+    {
+        if (sender is not Button { CommandParameter: Product product }) return;
+        var existing = _cart.FirstOrDefault(x => x.ProductId == product.Id);
+        if (existing is null) return;
+
+        existing.Quantity--;
+        if (existing.Quantity <= 0)
+            _cart.Remove(existing);
+
+        UpdateCart();
     }
 
     private void OnRemoveCartClicked(object sender, EventArgs e)
@@ -214,29 +311,73 @@ public partial class MainPage : ContentPage
             await DisplayAlert("سبد خالی", "ابتدا کالا به سبد اضافه کنید.", "باشه");
             return;
         }
-        var total = _cart.Sum(x => x.Total);
-        var paymentMethod = PaymentPicker.SelectedIndex switch { 0 => "POS", 1 => "Cash", 2 => "Credit", _ => "" };
-        if (string.IsNullOrEmpty(paymentMethod)) { await DisplayAlert("روش پرداخت", "روش پرداخت را انتخاب کنید.", "باشه"); return; }
-        var selectedCustomer = CreditCustomerPicker.SelectedItem as Customer;
-        if (paymentMethod == "Credit" && selectedCustomer is null)
-        {
-            await DisplayAlert("انتخاب مشتری", "برای ثبت فروش نسیه، ابتدا مشخصات مشتری را در بخش بدهکاران ثبت و سپس او را انتخاب کنید.", "باشه");
+
+        var paymentChoice = await DisplayActionSheet(
+            "روش پرداخت را انتخاب کنید", "انصراف", null,
+            "کارت‌خوان (پوز)", "نقدی", "نسیه");
+        if (string.IsNullOrWhiteSpace(paymentChoice) || paymentChoice == "انصراف")
             return;
+
+        var paymentMethod = paymentChoice switch
+        {
+            "کارت‌خوان (پوز)" => "POS",
+            "نقدی" => "Cash",
+            "نسیه" => "Credit",
+            _ => ""
+        };
+        if (paymentMethod.Length == 0) return;
+
+        PaymentPicker.SelectedIndex = paymentMethod switch { "POS" => 0, "Cash" => 1, "Credit" => 2, _ => -1 };
+        Customer? selectedCustomer = null;
+
+        if (paymentMethod == "Credit")
+        {
+            var customers = CreditCustomerPicker.ItemsSource as IEnumerable<Customer>
+                ?? await _database.GetCustomersAsync();
+            var customerList = customers.ToList();
+            if (customerList.Count == 0)
+            {
+                await DisplayAlert("مشتری لازم است", "برای فروش نسیه ابتدا مشتری را ثبت کنید.", "باشه");
+                if (Application.Current?.MainPage is AppTabsPage tabs)
+                    tabs.SelectTab("customers");
+                return;
+            }
+
+            var choices = customerList.Select(c => $"{c.Name} • {c.Phone} • #{c.Id}").ToArray();
+            var selected = await DisplayActionSheet("انتخاب مشتری", "انصراف", null, choices);
+            if (string.IsNullOrWhiteSpace(selected) || selected == "انصراف") return;
+            selectedCustomer = customerList.FirstOrDefault(c => $"{c.Name} • {c.Phone} • #{c.Id}" == selected);
+            if (selectedCustomer is null) return;
+            CreditCustomerPicker.SelectedItem = selectedCustomer;
         }
+
+        var total = _cart.Sum(x => x.Total);
         var methodTitle = paymentMethod == "POS" ? "کارت‌خوان" : paymentMethod == "Cash" ? "نقدی" : "نسیه";
-        var confirm = await DisplayAlert("اتمام خرید", $"ثبت {_cart.Sum(x => x.Quantity)} قلم به مبلغ {Money.Format(total)} با روش {methodTitle}؟", "ثبت فاکتور", "انصراف");
+        var confirm = await DisplayAlert(
+            "تأیید فروش",
+            $"ثبت {ToPersianDigits(_cart.Sum(x => x.Quantity).ToString())} قلم به مبلغ {Money.Format(total)} با روش {methodTitle}؟",
+            "ثبت فاکتور", "بازگشت");
         if (!confirm) return;
+
         try
         {
-            var sale = await _database.CompleteCartAsync(_cart.ToList(), paymentMethod, paymentMethod == "Credit" ? selectedCustomer?.Id : null);
+            var sale = await _database.CompleteCartAsync(
+                _cart.ToList(), paymentMethod,
+                paymentMethod == "Credit" ? selectedCustomer?.Id : null);
+
             _cart.Clear();
             UpdateCart();
             await RefreshProductsAsync();
             await RefreshDashboardAsync();
             await Navigation.PushAsync(new InvoicePage(_database, sale));
         }
-        catch (Exception ex) { await DisplayAlert("فاکتور ثبت نشد", ex.Message, "باشه"); }
+        catch (Exception ex)
+        {
+            await DisplayAlert("فاکتور ثبت نشد", ex.Message, "باشه");
+        }
     }
+
+
 
     private async void OnOpenInvoiceClicked(object sender, EventArgs e)
     {
@@ -283,6 +424,11 @@ public partial class MainPage : ContentPage
 
     private async void OnVoiceCommandClicked(object sender, EventArgs e)
     {
+        await RecognizeVoiceCommandAsync();
+    }
+
+    private async Task<string?> RecognizeVoiceCommandAsync()
+    {
         try
         {
             SmartAssistantStatus.Text = "در حال دریافت فرمان گفتاری...";
@@ -290,20 +436,77 @@ public partial class MainPage : ContentPage
             if (string.IsNullOrWhiteSpace(recognized))
             {
                 SmartAssistantStatus.Text = "فرمان گفتاری دریافت نشد.";
-                return;
+                return null;
             }
+
             SmartCommandEntry.Text = recognized;
             SmartAssistantStatus.Text = "متن تشخیص‌داده‌شده: " + recognized;
-            // The user reviews the recognized phrase before taking any financial action.
+            return recognized;
         }
-        catch(Exception ex)
+        catch (Exception ex)
         {
             SmartAssistantStatus.Text = "تشخیص صدا در دسترس نیست؛ از فرمان متنی استفاده کنید.";
             await DisplayAlert("گفتار فارسی", ex.Message, "باشه");
+            return null;
         }
     }
 
+    private async void OnAssistantMenuClicked(object sender, EventArgs e)
+    {
+        var choice = await DisplayActionSheet(
+            "ابزارهای سریع MAAL", "بستن", null,
+            "فرمان متنی", "فرمان گفتاری", "هزینه‌ها و یادآوری‌ها",
+            "موجودی کالا", "پشتیبان‌گیری");
+
+        switch (choice)
+        {
+            case "فرمان متنی":
+            {
+                var command = await DisplayPromptAsync("دستیار فروش",
+                    "فرمان را بنویسید؛ مثلاً: دو تا شیر یا بدهی علی", "ادامه", "انصراف");
+                if (!string.IsNullOrWhiteSpace(command))
+                {
+                    SmartCommandEntry.Text = command;
+                    await ExecuteSmartCommandAsync();
+                }
+                break;
+            }
+            case "فرمان گفتاری":
+            {
+                var recognized = await RecognizeVoiceCommandAsync();
+                if (string.IsNullOrWhiteSpace(recognized)) break;
+                var approved = await DisplayAlert("تأیید فرمان گفتاری", recognized, "اجرای فرمان", "لغو");
+                if (approved) await ExecuteSmartCommandAsync();
+                break;
+            }
+            case "هزینه‌ها و یادآوری‌ها":
+                await OpenAssistantOverviewAsync();
+                break;
+            case "موجودی کالا":
+                await OnOpenInventoryMenuAsync();
+                break;
+            case "پشتیبان‌گیری":
+                await Navigation.PushAsync(new BackupPage(_database));
+                break;
+        }
+    }
+
+    private async Task OnOpenInventoryMenuAsync()
+    {
+        if (Application.Current?.MainPage is AppTabsPage tabs)
+            await tabs.OpenInventoryAsync();
+        else
+            await Navigation.PushAsync(new InventoryEntryPage(_database));
+    }
+
+
+
     private async void OnExecuteSmartCommandClicked(object sender, EventArgs e)
+    {
+        await ExecuteSmartCommandAsync();
+    }
+
+    private async Task ExecuteSmartCommandAsync()
     {
         var text=SmartCommandEntry.Text?.Trim();
         if(string.IsNullOrWhiteSpace(text))
@@ -436,6 +639,11 @@ public partial class MainPage : ContentPage
 
     private async void OnOpenAssistantOverviewClicked(object sender, EventArgs e)
     {
+        await OpenAssistantOverviewAsync();
+    }
+
+    private async Task OpenAssistantOverviewAsync()
+    {
         try
         {
             var due=await _database.GetPendingRemindersAsync();
@@ -460,6 +668,8 @@ public partial class MainPage : ContentPage
         }
         catch(Exception ex){await DisplayAlert("دفتر دستیار",ex.Message,"باشه");}
     }
+
+
 
     private static string NormalizeDigits(string? value)
     {
