@@ -35,7 +35,7 @@ jobs:
       - name: Restore Android target
         run: dotnet restore AdvancedShoppingApp.csproj -p:TargetFrameworks=net10.0-android
       - name: Publish Android APK
-        run: dotnet publish AdvancedShoppingApp.csproj -f net10.0-android -p:TargetFrameworks=net10.0-android -c Release --no-restore -p:AndroidPackageFormat=apk
+        run: dotnet publish AdvancedShoppingApp.csproj -f net10.0-android -p:TargetFrameworks=net10.0-android -c Release --no-restore -p:AndroidPackageFormat=apk -p:ApplicationVersion=${{ github.run_number }} -p:ApplicationDisplayVersion=0.1.${{ github.run_number }}
       - name: Prepare Android release assets
         shell: pwsh
         run: |
