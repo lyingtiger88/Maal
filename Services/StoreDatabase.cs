@@ -9,6 +9,7 @@ namespace AdvancedShoppingApp.Services;
 public sealed class StoreDatabase
 {
     private const string ZarrIntegrationEnabledKey = "integration.zarr.enabled";
+    private readonly SemaphoreSlim _zarrMappingLock = new(1, 1);
     private SQLiteAsyncConnection _db;
     private readonly string _dbPath;
     private readonly SubscriptionService _subscriptionService;
@@ -941,58 +942,67 @@ public sealed class StoreDatabase
 
     public async Task<int> AutoMapZarrProductsAsync(IReadOnlyList<ZarrProductSnapshot> snapshots)
     {
-        await EnsureWriteAllowedAsync();
-        await InitializeAsync();
-
-        var products = await _db.Table<Product>().ToListAsync();
-        var existing = await _db.Table<ZarrProductMapping>().ToListAsync();
-        var mappedExternalIds = existing.Select(x => x.ExternalProductId)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var usedLocalIds = existing.Select(x => x.LocalProductId).ToHashSet();
-        var additions = new List<ZarrProductMapping>();
-
-        foreach (var remote in snapshots)
+        await _zarrMappingLock.WaitAsync();
+        try
         {
-            if (mappedExternalIds.Contains(remote.ExternalProductId))
-                continue;
+            await EnsureWriteAllowedAsync();
+            await InitializeAsync();
 
-            var sku = remote.Sku?.Trim();
-            var candidates = string.IsNullOrWhiteSpace(sku)
-                ? new List<Product>()
-                : products.Where(x =>
-                    !usedLocalIds.Contains(x.Id) &&
-                    !string.IsNullOrWhiteSpace(x.Sku) &&
-                    string.Equals(x.Sku.Trim(), sku, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
+            var products = await _db.Table<Product>().ToListAsync();
+            var existing = await _db.Table<ZarrProductMapping>().ToListAsync();
+            var mappedExternalIds = existing
+                .Select(x => x.ExternalProductId)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var usedLocalIds = existing.Select(x => x.LocalProductId).ToHashSet();
+            var additions = new List<ZarrProductMapping>();
 
-            if (candidates.Count == 0 && !string.IsNullOrWhiteSpace(remote.Barcode))
+            foreach (var remote in snapshots)
             {
-                candidates = products.Where(x =>
-                    !usedLocalIds.Contains(x.Id) &&
-                    !string.IsNullOrWhiteSpace(x.Barcode) &&
-                    string.Equals(x.Barcode.Trim(), remote.Barcode.Trim(), StringComparison.OrdinalIgnoreCase))
-                    .ToList();
+                if (mappedExternalIds.Contains(remote.ExternalProductId))
+                    continue;
+
+                var sku = remote.Sku?.Trim();
+                var candidates = string.IsNullOrWhiteSpace(sku)
+                    ? new List<Product>()
+                    : products.Where(x =>
+                        !usedLocalIds.Contains(x.Id) &&
+                        !string.IsNullOrWhiteSpace(x.Sku) &&
+                        string.Equals(x.Sku.Trim(), sku, StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+
+                if (candidates.Count == 0 && !string.IsNullOrWhiteSpace(remote.Barcode))
+                {
+                    candidates = products.Where(x =>
+                        !usedLocalIds.Contains(x.Id) &&
+                        !string.IsNullOrWhiteSpace(x.Barcode) &&
+                        string.Equals(x.Barcode.Trim(), remote.Barcode.Trim(), StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+                }
+
+                if (candidates.Count != 1)
+                    continue;
+
+                var mapping = new ZarrProductMapping
+                {
+                    ExternalProductId = remote.ExternalProductId,
+                    LocalProductId = candidates[0].Id,
+                    MappingSource = "Auto",
+                    UpdatedUtc = DateTime.UtcNow
+                };
+                additions.Add(mapping);
+                mappedExternalIds.Add(mapping.ExternalProductId);
+                usedLocalIds.Add(mapping.LocalProductId);
             }
 
-            if (candidates.Count != 1)
-                continue;
+            if (additions.Count > 0)
+                await _db.InsertAllAsync(additions);
 
-            var mapping = new ZarrProductMapping
-            {
-                ExternalProductId = remote.ExternalProductId,
-                LocalProductId = candidates[0].Id,
-                MappingSource = "Auto",
-                UpdatedUtc = DateTime.UtcNow
-            };
-            additions.Add(mapping);
-            mappedExternalIds.Add(mapping.ExternalProductId);
-            usedLocalIds.Add(mapping.LocalProductId);
+            return additions.Count;
         }
-
-        if (additions.Count > 0)
-            await _db.InsertAllAsync(additions);
-
-        return additions.Count;
+        finally
+        {
+            _zarrMappingLock.Release();
+        }
     }
 
     public async Task<List<ZarrSaleOutbox>> GetPendingZarrSalesAsync(int count = 100)
