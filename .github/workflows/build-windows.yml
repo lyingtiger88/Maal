@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/store-mvp
+      - feature/maal-sales-writeback
     paths:
       - '**.cs'
       - '**.xaml'
