@@ -643,6 +643,10 @@ public sealed class SettingsPage : ContentPage
             var lastSync = await _zarrIntegration.GetLastSyncAsync();
             var warehouse = await _zarrIntegration.GetWarehouseNameAsync();
             var currency = await _zarrIntegration.GetBaseCurrencyNameAsync();
+            var salesWriteEnabled = await _zarrIntegration.GetSalesWriteEnabledAsync();
+            var salesWriteLabel = salesWriteEnabled
+                ? "ثبت فروش در زر: مجاز"
+                : "ثبت فروش در زر: غیرفعال (مجوز sales.write لازم است)";
             var snapshot = await _db.GetZarrSnapshotAsync();
             var queuedSales = await _db.GetPendingZarrSalesAsync();
             var attentionSales = queuedSales.Count(x => x.Status == "NeedsAttention");
@@ -651,11 +655,12 @@ public sealed class SettingsPage : ContentPage
                 ?.LastError;
 
             _zarrSnapshotSummary.Text = snapshot.Count == 0
-                ? "هنوز snapshot از زر دریافت نشده است."
+                ? "هنوز snapshot از زر دریافت نشده است. | " + salesWriteLabel
                 : "انبار: " + (warehouse ?? "نامشخص") +
                   " | کالاهای همگام‌شده: " +
                   snapshot.Count.ToString(CultureInfo.InvariantCulture) +
                   " | ارز پایه: " + (currency ?? "نامشخص") +
+                  " | " + salesWriteLabel +
                   " | فروش‌های ارسال‌نشده: " +
                   queuedSales.Count.ToString(CultureInfo.InvariantCulture) +
                   " | نیازمند بررسی: " +
