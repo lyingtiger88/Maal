@@ -17,11 +17,61 @@ public partial class InventoryEntryPage : ContentPage
     {
         InitializeComponent();
         _database = database;
+        FormGrid.SizeChanged += OnFormGridSizeChanged;
         NameEntry.TextChanged += OnProductNameChanged;
         ProductIconEntry.TextChanged += (_, e) => ProductIconPreview.Text =
             string.IsNullOrWhiteSpace(e.NewTextValue) ? "📦" : e.NewTextValue;
         CategoryPicker.SelectedIndexChanged += (_, _) => { if (CategoryPicker.IsFocused) _manualCategoryChoice = true; };
     }
+    private bool _compactFormLayout;
+
+    private void OnFormGridSizeChanged(object? sender, EventArgs e)
+    {
+        if (FormGrid.Width <= 0)
+            return;
+
+        var compact = FormGrid.Width < 760;
+        if (compact == _compactFormLayout)
+            return;
+
+        _compactFormLayout = compact;
+        FormGrid.ColumnDefinitions.Clear();
+        FormGrid.RowDefinitions.Clear();
+
+        if (compact)
+        {
+            FormGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            for (var row = 0; row < 5; row++)
+                FormGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+
+            SetFormCardPosition(ProductDetailsCard, 0, 0);
+            SetFormCardPosition(ProductMediaCard, 1, 0);
+            SetFormCardPosition(IdentifiersCard, 2, 0);
+            SetFormCardPosition(PricingCard, 3, 0);
+            SetFormCardPosition(SaveBar, 4, 0);
+        }
+        else
+        {
+            FormGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1.05, GridUnitType.Star)));
+            FormGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1.75, GridUnitType.Star)));
+            for (var row = 0; row < 3; row++)
+                FormGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+
+            SetFormCardPosition(ProductDetailsCard, 0, 0);
+            SetFormCardPosition(ProductMediaCard, 0, 1);
+            SetFormCardPosition(IdentifiersCard, 1, 0);
+            SetFormCardPosition(PricingCard, 1, 1);
+            SetFormCardPosition(SaveBar, 2, 0, 2);
+        }
+    }
+
+    private static void SetFormCardPosition(View card, int row, int column, int columnSpan = 1)
+    {
+        Grid.SetRow(card, row);
+        Grid.SetColumn(card, column);
+        Grid.SetColumnSpan(card, columnSpan);
+    }
+
     protected override async void OnAppearing()
     {
         base.OnAppearing();

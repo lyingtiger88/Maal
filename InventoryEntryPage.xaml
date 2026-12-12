@@ -1,110 +1,505 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
- xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
- x:Class="AdvancedShoppingApp.InventoryEntryPage"
- Title="موجودی کالا" FlowDirection="RightToLeft" BackgroundColor="#F4F7FB">
- <ContentPage.Resources>
-  <ResourceDictionary>
-   <Style x:Key="InventoryCompactButton" TargetType="Button">
-    <Setter Property="FontSize" Value="11"/>
-    <Setter Property="Padding" Value="11,6"/>
-    <Setter Property="HeightRequest" Value="35"/>
-    <Setter Property="MinimumHeightRequest" Value="35"/>
-    <Setter Property="CornerRadius" Value="9"/>
-    <Setter Property="HorizontalOptions" Value="Start"/>
-   </Style>
-   <Style x:Key="InventoryCompactField" TargetType="Entry">
-    <Setter Property="HeightRequest" Value="38"/>
-    <Setter Property="FontSize" Value="12"/>
-    <Setter Property="Margin" Value="0"/>
-   </Style>
-  </ResourceDictionary>
- </ContentPage.Resources>
- <ScrollView>
-  <VerticalStackLayout Padding="12,10" Spacing="9">
-   <Label Text="موجودی کالا" FontSize="21" FontAttributes="Bold" TextColor="#172B4D" />
-   <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8" FlowDirection="RightToLeft">
-    <Button Text="ثبت کالا" Clicked="OnShowForm" Style="{StaticResource InventoryCompactButton}" WidthRequest="125" BackgroundColor="#2457C5" TextColor="White"/>
-    <Button Grid.Column="1" Text="موجودی و عملیات" Clicked="OnShowInventory" Style="{StaticResource InventoryCompactButton}" WidthRequest="150" BackgroundColor="#087F70" TextColor="White"/>
-   </Grid>
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="AdvancedShoppingApp.InventoryEntryPage"
+             Title="موجودی کالا"
+             FlowDirection="RightToLeft"
+             BackgroundColor="#F1F6F2">
 
-   <Border x:Name="ProductForm" BackgroundColor="White" Stroke="#E2E8F0" StrokeShape="RoundRectangle 15" Padding="12">
-    <VerticalStackLayout Spacing="8">
-     <Label x:Name="ProductFormTitle" Text="ثبت کالای جدید" FontSize="16" FontAttributes="Bold" TextColor="#172B4D" />
-     <Entry x:Name="NameEntry" Placeholder="نام کالا *" Style="{StaticResource InventoryCompactField}"/>
-     <Picker x:Name="CategoryPicker" Title="دسته‌بندی کالا" HeightRequest="38" FontSize="12"/>
-     <Label Text="تصویر یا آیکن محصول" FontAttributes="Bold" FontSize="12" TextColor="#172B4D"/>
-     <Grid ColumnDefinitions="58,*,Auto" ColumnSpacing="7">
-      <Border Stroke="#E2E8F0" BackgroundColor="#F0F4F8" StrokeShape="RoundRectangle 10" Padding="3" HeightRequest="56" WidthRequest="56">
-       <Grid>
-        <Image x:Name="ProductImagePreview" Aspect="AspectFill" IsVisible="False"/>
-        <Label x:Name="ProductIconPreview" Text="📦" FontSize="25" HorizontalOptions="Center" VerticalOptions="Center"/>
-       </Grid>
-      </Border>
-      <Entry Grid.Column="1" x:Name="ProductIconEntry" Text="📦" Placeholder="آیکن کالا" VerticalOptions="Center" Style="{StaticResource InventoryCompactField}"/>
-      <Button Grid.Column="2" Text="انتخاب عکس" Clicked="OnPickProductImageClicked" Style="{StaticResource InventoryCompactButton}" WidthRequest="104" BackgroundColor="#2457C5" TextColor="White"/>
-     </Grid>
-     <HorizontalStackLayout Spacing="7">
-      <Button Text="حذف عکس محصول" Clicked="OnRemoveProductImageClicked" Style="{StaticResource InventoryCompactButton}" WidthRequest="126" BackgroundColor="#FEE2E2" TextColor="#991B1B"/>
-      <Button x:Name="CancelProductEditButton" Text="لغو ویرایش" IsVisible="False" Clicked="OnCancelProductEditClicked" Style="{StaticResource InventoryCompactButton}" WidthRequest="105" BackgroundColor="#E8EEFF" TextColor="#2457C5"/>
-     </HorizontalStackLayout>
-     <Label x:Name="CategorySuggestionLabel" Text="با وارد کردن نام کالا، دسته پیشنهادی نمایش داده می‌شود." FontSize="10" TextColor="#087F70" />
-     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-      <Entry x:Name="SkuEntry" Grid.Column="0" Placeholder="کد داخلی" Style="{StaticResource InventoryCompactField}"/>
-      <Entry x:Name="BarcodeEntry" Grid.Column="1" Placeholder="بارکد" Style="{StaticResource InventoryCompactField}"/>
-     </Grid>
-     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-      <Entry x:Name="QrEntry" Placeholder="مقدار QR (اختیاری)" Style="{StaticResource InventoryCompactField}"/>
-      <Button Grid.Column="1" Text="اسکن بارکد" Clicked="OnScanBarcodeClicked" Style="{StaticResource InventoryCompactButton}" WidthRequest="98" BackgroundColor="#2457C5" TextColor="White"/>
-      <Button Grid.Column="2" Text="اسکن QR" Clicked="OnScanQrClicked" Style="{StaticResource InventoryCompactButton}" WidthRequest="82" BackgroundColor="#087F70" TextColor="White"/>
-     </Grid>
-     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-      <Entry x:Name="StockEntry" Grid.Column="0" Placeholder="تعداد موجودی" Keyboard="Numeric" Style="{StaticResource InventoryCompactField}"/>
-      <Entry x:Name="CostEntry" Grid.Column="1" Placeholder="قیمت پایه (واحد انتخاب‌شده)" Keyboard="Numeric" Style="{StaticResource InventoryCompactField}"/>
-     </Grid>
-     <Entry x:Name="PriceEntry" Placeholder="قیمت فروش (واحد انتخاب‌شده)" Keyboard="Numeric" Style="{StaticResource InventoryCompactField}"/>
-     <Button x:Name="SaveProductButton" Text="ذخیره کالا" Clicked="OnSaveProductClicked" Style="{StaticResource InventoryCompactButton}" WidthRequest="140" BackgroundColor="#087F70" TextColor="White"/>
-    </VerticalStackLayout>
-   </Border>
+    <ContentPage.Resources>
+        <ResourceDictionary>
+            <Style x:Key="InventoryFieldEntry" TargetType="Entry">
+                <Setter Property="HeightRequest" Value="42" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="TextColor" Value="#17392E" />
+                <Setter Property="PlaceholderColor" Value="#8AA398" />
+                <Setter Property="BackgroundColor" Value="Transparent" />
+                <Setter Property="Margin" Value="0" />
+                <Setter Property="FlowDirection" Value="RightToLeft" />
+            </Style>
+            <Style x:Key="InventoryFieldPicker" TargetType="Picker">
+                <Setter Property="HeightRequest" Value="42" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="TextColor" Value="#17392E" />
+                <Setter Property="TitleColor" Value="#8AA398" />
+                <Setter Property="BackgroundColor" Value="Transparent" />
+                <Setter Property="Margin" Value="0" />
+            </Style>
+            <Style x:Key="InventoryActionButton" TargetType="Button">
+                <Setter Property="FontSize" Value="11" />
+                <Setter Property="FontAttributes" Value="Bold" />
+                <Setter Property="Padding" Value="13,7" />
+                <Setter Property="HeightRequest" Value="38" />
+                <Setter Property="MinimumHeightRequest" Value="38" />
+                <Setter Property="CornerRadius" Value="10" />
+                <Setter Property="HorizontalOptions" Value="Start" />
+            </Style>
+            <Style x:Key="InventoryOutlineButton" TargetType="Button" BasedOn="{StaticResource InventoryActionButton}">
+                <Setter Property="BackgroundColor" Value="#FFFFFF" />
+                <Setter Property="TextColor" Value="#175B43" />
+                <Setter Property="BorderColor" Value="#D5E5DA" />
+                <Setter Property="BorderWidth" Value="1" />
+            </Style>
+        </ResourceDictionary>
+    </ContentPage.Resources>
 
-   <VerticalStackLayout x:Name="InventoryPanel" Spacing="8" IsVisible="False">
-    <Label Text="موجودی کالاهای ثبت‌شده" FontSize="18" FontAttributes="Bold" TextColor="#172B4D"/>
-    <SearchBar x:Name="InventorySearch" Placeholder="جستجوی کالا یا بارکد" TextChanged="OnInventorySearchChanged" HeightRequest="40" FontSize="12"/>
-    <Picker x:Name="InventoryCategoryFilter" Title="فیلتر دسته‌بندی" SelectedIndexChanged="OnInventoryCategoryChanged" HeightRequest="38" FontSize="12"/>
-    <CollectionView x:Name="InventoryList" HeightRequest="310" SelectionMode="Single" SelectionChanged="OnInventorySelectionChanged">
-     <CollectionView.ItemTemplate>
-      <DataTemplate>
-       <Border BackgroundColor="White" Stroke="#E2E8F0" Padding="8" Margin="2">
-        <Grid ColumnDefinitions="54,*" ColumnSpacing="8">
-         <Border BackgroundColor="#F0F4F8" StrokeThickness="0" StrokeShape="RoundRectangle 9" Padding="3" HeightRequest="50" WidthRequest="50">
-          <Grid>
-           <Image Source="{Binding ImageSourcePath}" IsVisible="{Binding HasImage}" Aspect="AspectFill"/>
-           <Label Text="{Binding IconGlyph}" IsVisible="{Binding HasNoImage}" FontSize="22" HorizontalOptions="Center" VerticalOptions="Center"/>
-          </Grid>
-         </Border>
-         <VerticalStackLayout Grid.Column="1" Spacing="2">
-          <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="12" TextColor="#172B4D"/>
-          <Label Text="{Binding Category, StringFormat='دسته: {0}'}" FontSize="10" TextColor="#65758B"/>
-          <Label Text="{Binding StockQuantity, StringFormat='موجودی: {0}'}" FontSize="10" TextColor="#087F70"/>
-          <Button Text="ویرایش مشخصات / تصویر" CommandParameter="{Binding .}" Clicked="OnEditExistingProductClicked" Style="{StaticResource InventoryCompactButton}" WidthRequest="155" BackgroundColor="#E8EEFF" TextColor="#2457C5" FontSize="10"/>
-         </VerticalStackLayout>
-        </Grid>
-       </Border>
-      </DataTemplate>
-     </CollectionView.ItemTemplate>
-    </CollectionView>
-    <Label x:Name="SelectedStockLabel" Text="برای عملیات، یک کالا را انتخاب کنید." FontSize="11" TextColor="#172B4D"/>
-    <Entry x:Name="MovementQuantity" Placeholder="تعداد عملیات" Keyboard="Numeric" Style="{StaticResource InventoryCompactField}"/>
-    <Entry x:Name="MovementDestination" Placeholder="مقصد انتقال (برای انتقال الزامی)" Style="{StaticResource InventoryCompactField}"/>
-    <Entry x:Name="MovementNotes" Placeholder="توضیح عملیات" Style="{StaticResource InventoryCompactField}"/>
-    <HorizontalStackLayout Spacing="7">
-     <Button Text="انتقال" Clicked="OnTransferClicked" Style="{StaticResource InventoryCompactButton}" WidthRequest="85" BackgroundColor="#2457C5" TextColor="White"/>
-     <Button Text="ثبت خرابی" Clicked="OnDamageClicked" Style="{StaticResource InventoryCompactButton}" WidthRequest="95" BackgroundColor="#B45309" TextColor="White"/>
-     <Button Text="برگشت کالا" Clicked="OnReturnClicked" Style="{StaticResource InventoryCompactButton}" WidthRequest="95" BackgroundColor="#087F70" TextColor="White"/>
-    </HorizontalStackLayout>
-    <Label Text="تاریخچه عملیات کالا" FontAttributes="Bold" FontSize="12" TextColor="#172B4D"/>
-    <VerticalStackLayout x:Name="MovementHistory" Spacing="3"/>
-   </VerticalStackLayout>
-  </VerticalStackLayout>
- </ScrollView>
+    <ScrollView>
+        <VerticalStackLayout Padding="16,14" Spacing="14">
+
+            <Border BackgroundColor="#FFFFFF"
+                    Stroke="#DCE8E0"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 17"
+                    Padding="14,10">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" FlowDirection="RightToLeft">
+                    <Border Grid.Column="0"
+                            WidthRequest="42"
+                            HeightRequest="42"
+                            BackgroundColor="#E7F3EB"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 12">
+                        <Label Text="▣"
+                               FontSize="23"
+                               TextColor="#175B43"
+                               HorizontalTextAlignment="Center"
+                               VerticalTextAlignment="Center" />
+                    </Border>
+
+                    <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                        <Label Text="موجودی کالا"
+                               FontSize="17"
+                               FontAttributes="Bold"
+                               TextColor="#18382E" />
+                        <Label Text="ثبت کالا و مدیریت موجودی فروشگاه"
+                               FontSize="10"
+                               TextColor="#70877B" />
+                    </VerticalStackLayout>
+
+                    <HorizontalStackLayout Grid.Column="2"
+                                           Spacing="7"
+                                           VerticalOptions="Center"
+                                           HorizontalOptions="End">
+                        <Button Text="ثبت کالا  ＋"
+                                Clicked="OnShowForm"
+                                Style="{StaticResource InventoryActionButton}"
+                                BackgroundColor="#E7F3EB"
+                                TextColor="#175B43" />
+                        <Button Text="موجودی و عملیات  ▥"
+                                Clicked="OnShowInventory"
+                                Style="{StaticResource InventoryOutlineButton}" />
+                    </HorizontalStackLayout>
+                </Grid>
+            </Border>
+
+            <VerticalStackLayout x:Name="ProductForm" Spacing="13">
+                <VerticalStackLayout Spacing="4" Padding="2,2,2,0">
+                    <Label Text="موجودی کالا   ›   ثبت کالا"
+                           FontSize="10"
+                           TextColor="#6D887A" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" FlowDirection="RightToLeft">
+                        <VerticalStackLayout Spacing="3">
+                            <Label x:Name="ProductFormTitle"
+                                   Text="ثبت کالای جدید"
+                                   FontSize="25"
+                                   FontAttributes="Bold"
+                                   TextColor="#18382E" />
+                            <Label Text="مشخصات، موجودی اولیه و قیمت محصول را در یک مرحله ثبت کنید."
+                                   FontSize="11"
+                                   TextColor="#6D887A" />
+                        </VerticalStackLayout>
+                        <Border Grid.Column="1"
+                                WidthRequest="54"
+                                HeightRequest="54"
+                                BackgroundColor="#E4F1E9"
+                                StrokeThickness="0"
+                                StrokeShape="RoundRectangle 15">
+                            <Label Text="⬡"
+                                   FontSize="30"
+                                   TextColor="#176447"
+                                   HorizontalTextAlignment="Center"
+                                   VerticalTextAlignment="Center" />
+                        </Border>
+                    </Grid>
+                </VerticalStackLayout>
+
+                <Grid x:Name="FormGrid"
+                      ColumnDefinitions="1.05*,1.75*"
+                      RowDefinitions="Auto,Auto,Auto"
+                      ColumnSpacing="14"
+                      RowSpacing="14"
+                      FlowDirection="RightToLeft">
+
+                    <Border x:Name="ProductDetailsCard"
+                            Grid.Row="0"
+                            Grid.Column="0"
+                            BackgroundColor="#FFFFFF"
+                            Stroke="#D7E6DC"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 17"
+                            Padding="16">
+                        <VerticalStackLayout Spacing="12">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" FlowDirection="RightToLeft">
+                                <Border WidthRequest="38" HeightRequest="38"
+                                        BackgroundColor="#E7F3EB" StrokeThickness="0"
+                                        StrokeShape="RoundRectangle 11">
+                                    <Label Text="◇" FontSize="24" TextColor="#176447"
+                                           HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                </Border>
+                                <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                    <Label Text="مشخصات محصول" FontSize="14" FontAttributes="Bold" TextColor="#18382E" />
+                                    <Label Text="نام و دسته‌بندی کالا" FontSize="10" TextColor="#71877C" />
+                                </VerticalStackLayout>
+                            </Grid>
+
+                            <Grid x:Name="ProductInfoGrid"
+                                  ColumnDefinitions="*,*"
+                                  ColumnSpacing="10"
+                                  FlowDirection="RightToLeft">
+                                <VerticalStackLayout Grid.Column="0" Spacing="5">
+                                    <Label Text="نام کالا *" FontSize="11" FontAttributes="Bold" TextColor="#29483B" />
+                                    <Border BackgroundColor="#F9FCFA" Stroke="#D5E5DA" StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 10" Padding="10,0">
+                                        <Entry x:Name="NameEntry" Placeholder="مثلاً دفتر یادداشت"
+                                               Style="{StaticResource InventoryFieldEntry}" />
+                                    </Border>
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1" Spacing="5">
+                                    <Label Text="دسته‌بندی کالا" FontSize="11" FontAttributes="Bold" TextColor="#29483B" />
+                                    <Border BackgroundColor="#F9FCFA" Stroke="#D5E5DA" StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 10" Padding="8,0">
+                                        <Picker x:Name="CategoryPicker" Title="انتخاب دسته‌بندی"
+                                                Style="{StaticResource InventoryFieldPicker}" />
+                                    </Border>
+                                </VerticalStackLayout>
+                            </Grid>
+
+                            <Border BackgroundColor="#F1F7F3" StrokeThickness="0"
+                                    StrokeShape="RoundRectangle 9" Padding="10,8">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7" FlowDirection="RightToLeft">
+                                    <Label Text="ⓘ" FontSize="13" TextColor="#176447" />
+                                    <Label x:Name="CategorySuggestionLabel"
+                                           Grid.Column="1"
+                                           Text="با وارد کردن نام کالا، دسته پیشنهادی نمایش داده می‌شود."
+                                           FontSize="10"
+                                           TextColor="#315C47"
+                                           VerticalTextAlignment="Center" />
+                                </Grid>
+                            </Border>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border x:Name="ProductMediaCard"
+                            Grid.Row="0"
+                            Grid.Column="1"
+                            BackgroundColor="#FFFFFF"
+                            Stroke="#D7E6DC"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 17"
+                            Padding="16">
+                        <VerticalStackLayout Spacing="11">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" FlowDirection="RightToLeft">
+                                <Border WidthRequest="38" HeightRequest="38"
+                                        BackgroundColor="#E7F3EB" StrokeThickness="0"
+                                        StrokeShape="RoundRectangle 11">
+                                    <Label Text="▧" FontSize="22" TextColor="#176447"
+                                           HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                </Border>
+                                <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                    <Label Text="تصویر یا آیکن محصول" FontSize="14" FontAttributes="Bold" TextColor="#18382E" />
+                                    <Label Text="نمایش محصول در فهرست موجودی" FontSize="10" TextColor="#71877C" />
+                                </VerticalStackLayout>
+                            </Grid>
+
+                            <Border BackgroundColor="#F3F8F4" Stroke="#D7E6DC" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 12" Padding="12">
+                                <Grid ColumnDefinitions="78,*" ColumnSpacing="12" FlowDirection="RightToLeft">
+                                    <Border WidthRequest="70" HeightRequest="70"
+                                            BackgroundColor="#E5F1E9" StrokeThickness="0"
+                                            StrokeShape="RoundRectangle 14" Padding="4">
+                                        <Grid>
+                                            <Image x:Name="ProductImagePreview" Aspect="AspectFill" IsVisible="False" />
+                                            <Label x:Name="ProductIconPreview" Text="📦" FontSize="35"
+                                                   HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </Grid>
+                                    </Border>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="7" VerticalOptions="Center">
+                                        <Label Text="آیکن پیش‌فرض" FontSize="11" FontAttributes="Bold" TextColor="#29483B" />
+                                        <Border BackgroundColor="#FFFFFF" Stroke="#D5E5DA" StrokeThickness="1"
+                                                StrokeShape="RoundRectangle 9" Padding="9,0">
+                                            <Entry x:Name="ProductIconEntry" Text="📦" Placeholder="آیکن کالا"
+                                                   Style="{StaticResource InventoryFieldEntry}" />
+                                        </Border>
+                                        <FlexLayout Direction="Row" Wrap="Wrap" AlignItems="Center" JustifyContent="Start">
+                                            <Button Text="انتخاب عکس  ⇧"
+                                                    Clicked="OnPickProductImageClicked"
+                                                    Style="{StaticResource InventoryOutlineButton}"
+                                                    Margin="0,0,6,4" />
+                                            <Button Text="حذف عکس  ▫"
+                                                    Clicked="OnRemoveProductImageClicked"
+                                                    Style="{StaticResource InventoryActionButton}"
+                                                    BackgroundColor="#FFF1F1"
+                                                    TextColor="#B42332"
+                                                    Margin="0,0,6,4" />
+                                            <Button x:Name="CancelProductEditButton"
+                                                    Text="لغو ویرایش"
+                                                    IsVisible="False"
+                                                    Clicked="OnCancelProductEditClicked"
+                                                    Style="{StaticResource InventoryOutlineButton}"
+                                                    Margin="0,0,6,4" />
+                                        </FlexLayout>
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </Border>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border x:Name="IdentifiersCard"
+                            Grid.Row="1"
+                            Grid.Column="0"
+                            BackgroundColor="#FFFFFF"
+                            Stroke="#D7E6DC"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 17"
+                            Padding="16">
+                        <VerticalStackLayout Spacing="11">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" FlowDirection="RightToLeft">
+                                <Border WidthRequest="38" HeightRequest="38"
+                                        BackgroundColor="#E7F3EB" StrokeThickness="0"
+                                        StrokeShape="RoundRectangle 11">
+                                    <Label Text="▦" FontSize="22" TextColor="#176447"
+                                           HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                </Border>
+                                <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                    <Label Text="شناسه‌های محصول" FontSize="14" FontAttributes="Bold" TextColor="#18382E" />
+                                    <Label Text="کدها را وارد یا اسکن کنید." FontSize="10" TextColor="#71877C" />
+                                </VerticalStackLayout>
+                            </Grid>
+
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10" FlowDirection="RightToLeft">
+                                <VerticalStackLayout Grid.Column="0" Spacing="5">
+                                    <Label Text="کد داخلی" FontSize="11" FontAttributes="Bold" TextColor="#29483B" />
+                                    <Border BackgroundColor="#F9FCFA" Stroke="#D5E5DA" StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 10" Padding="10,0">
+                                        <Entry x:Name="SkuEntry" Placeholder="مثلاً ۱۰۴۲"
+                                               Style="{StaticResource InventoryFieldEntry}" />
+                                    </Border>
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1" Spacing="5">
+                                    <Label Text="بارکد" FontSize="11" FontAttributes="Bold" TextColor="#29483B" />
+                                    <Border BackgroundColor="#F9FCFA" Stroke="#D5E5DA" StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 10" Padding="10,0">
+                                        <Entry x:Name="BarcodeEntry" Placeholder="شماره بارکد"
+                                               Style="{StaticResource InventoryFieldEntry}" />
+                                    </Border>
+                                </VerticalStackLayout>
+                            </Grid>
+
+                            <VerticalStackLayout Spacing="5">
+                                <Label Text="مقدار QR (اختیاری)" FontSize="11" FontAttributes="Bold" TextColor="#29483B" />
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" FlowDirection="RightToLeft">
+                                    <Border BackgroundColor="#F9FCFA" Stroke="#D5E5DA" StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 10" Padding="10,0">
+                                        <Entry x:Name="QrEntry" Placeholder="ورود مقدار کد"
+                                               Style="{StaticResource InventoryFieldEntry}" />
+                                    </Border>
+                                    <Button Grid.Column="1" Text="اسکن بارکد  ▦"
+                                            Clicked="OnScanBarcodeClicked"
+                                            Style="{StaticResource InventoryOutlineButton}" />
+                                    <Button Grid.Column="2" Text="اسکن QR  ⌗"
+                                            Clicked="OnScanQrClicked"
+                                            Style="{StaticResource InventoryActionButton}"
+                                            BackgroundColor="#E7F3EB"
+                                            TextColor="#175B43" />
+                                </Grid>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border x:Name="PricingCard"
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            BackgroundColor="#FFFFFF"
+                            Stroke="#D7E6DC"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 17"
+                            Padding="16">
+                        <VerticalStackLayout Spacing="11">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" FlowDirection="RightToLeft">
+                                <Border WidthRequest="38" HeightRequest="38"
+                                        BackgroundColor="#E7F3EB" StrokeThickness="0"
+                                        StrokeShape="RoundRectangle 11">
+                                    <Label Text="▥" FontSize="22" TextColor="#176447"
+                                           HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                </Border>
+                                <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                    <Label Text="موجودی و قیمت" FontSize="14" FontAttributes="Bold" TextColor="#18382E" />
+                                    <Label Text="قیمت‌ها بر اساس واحد انتخاب‌شده" FontSize="10" TextColor="#71877C" />
+                                </VerticalStackLayout>
+                            </Grid>
+
+                            <VerticalStackLayout Spacing="5">
+                                <Label Text="تعداد موجودی" FontSize="11" FontAttributes="Bold" TextColor="#29483B" />
+                                <Border BackgroundColor="#F9FCFA" Stroke="#D5E5DA" StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 10" Padding="10,0">
+                                    <Entry x:Name="StockEntry" Placeholder="۰" Keyboard="Numeric"
+                                           Style="{StaticResource InventoryFieldEntry}" />
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10" FlowDirection="RightToLeft">
+                                <VerticalStackLayout Grid.Column="0" Spacing="5">
+                                    <Label Text="قیمت پایه" FontSize="11" FontAttributes="Bold" TextColor="#29483B" />
+                                    <Border BackgroundColor="#F9FCFA" Stroke="#D5E5DA" StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 10" Padding="10,0">
+                                        <Entry x:Name="CostEntry" Placeholder="۰" Keyboard="Numeric"
+                                               Style="{StaticResource InventoryFieldEntry}" />
+                                    </Border>
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1" Spacing="5">
+                                    <Label Text="قیمت فروش" FontSize="11" FontAttributes="Bold" TextColor="#29483B" />
+                                    <Border BackgroundColor="#F9FCFA" Stroke="#D5E5DA" StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 10" Padding="10,0">
+                                        <Entry x:Name="PriceEntry" Placeholder="۰" Keyboard="Numeric"
+                                               Style="{StaticResource InventoryFieldEntry}" />
+                                    </Border>
+                                </VerticalStackLayout>
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border x:Name="SaveBar"
+                            Grid.Row="2"
+                            Grid.Column="0"
+                            Grid.ColumnSpan="2"
+                            BackgroundColor="#FFFFFF"
+                            Stroke="#D7E6DC"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 14"
+                            Padding="12,9">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" FlowDirection="RightToLeft">
+                            <Button x:Name="SaveProductButton"
+                                    Text="ذخیره کالا   ✓"
+                                    Clicked="OnSaveProductClicked"
+                                    Style="{StaticResource InventoryActionButton}"
+                                    BackgroundColor="#176447"
+                                    TextColor="#FFFFFF"
+                                    WidthRequest="136" />
+                            <Label Grid.Column="1"
+                                   Text="* نام کالا برای ذخیره الزامی است."
+                                   FontSize="10"
+                                   TextColor="#70877B"
+                                   VerticalTextAlignment="Center" />
+                            <Button Grid.Column="2"
+                                    Text="پاک‌سازی فرم"
+                                    Clicked="OnCancelProductEditClicked"
+                                    Style="{StaticResource InventoryOutlineButton}" />
+                        </Grid>
+                    </Border>
+                </Grid>
+            </VerticalStackLayout>
+
+            <VerticalStackLayout x:Name="InventoryPanel" Spacing="12" IsVisible="False">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" FlowDirection="RightToLeft">
+                    <VerticalStackLayout Spacing="3">
+                        <Label Text="موجودی و عملیات کالا" FontSize="24" FontAttributes="Bold" TextColor="#18382E" />
+                        <Label Text="جستجو، انتخاب کالا و ثبت جابه‌جایی موجودی" FontSize="11" TextColor="#6D887A" />
+                    </VerticalStackLayout>
+                    <Button Grid.Column="1" Text="＋ ثبت کالای جدید"
+                            Clicked="OnShowForm"
+                            Style="{StaticResource InventoryActionButton}"
+                            BackgroundColor="#176447"
+                            TextColor="#FFFFFF"
+                            VerticalOptions="Center" />
+                </Grid>
+
+                <Border BackgroundColor="#FFFFFF" Stroke="#D7E6DC" StrokeThickness="1"
+                        StrokeShape="RoundRectangle 17" Padding="15">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" FlowDirection="RightToLeft">
+                            <Border BackgroundColor="#F9FCFA" Stroke="#D5E5DA" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 10" Padding="8,0">
+                                <SearchBar x:Name="InventorySearch" Placeholder="جستجوی کالا یا بارکد"
+                                           TextChanged="OnInventorySearchChanged" HeightRequest="42"
+                                           FontSize="12" TextColor="#17392E" PlaceholderColor="#8AA398"
+                                           BackgroundColor="Transparent" />
+                            </Border>
+                            <Border Grid.Column="1" BackgroundColor="#F9FCFA" Stroke="#D5E5DA" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 10" Padding="8,0" WidthRequest="210">
+                                <Picker x:Name="InventoryCategoryFilter" Title="فیلتر دسته‌بندی"
+                                        SelectedIndexChanged="OnInventoryCategoryChanged"
+                                        Style="{StaticResource InventoryFieldPicker}" />
+                            </Border>
+                        </Grid>
+
+                        <CollectionView x:Name="InventoryList" HeightRequest="330"
+                                        SelectionMode="Single" SelectionChanged="OnInventorySelectionChanged">
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BackgroundColor="#FBFDFC" Stroke="#E1EBE4" StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 11" Padding="9" Margin="2,3">
+                                        <Grid ColumnDefinitions="54,*,Auto" ColumnSpacing="10" FlowDirection="RightToLeft">
+                                            <Border BackgroundColor="#EAF3ED" StrokeThickness="0"
+                                                    StrokeShape="RoundRectangle 10" Padding="3"
+                                                    HeightRequest="50" WidthRequest="50">
+                                                <Grid>
+                                                    <Image Source="{Binding ImageSourcePath}" IsVisible="{Binding HasImage}" Aspect="AspectFill" />
+                                                    <Label Text="{Binding IconGlyph}" IsVisible="{Binding HasNoImage}"
+                                                           FontSize="22" HorizontalOptions="Center" VerticalOptions="Center" />
+                                                </Grid>
+                                            </Border>
+                                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                                <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="12" TextColor="#18382E" />
+                                                <Label Text="{Binding Category, StringFormat='دسته: {0}'}" FontSize="10" TextColor="#71877C" />
+                                                <Label Text="{Binding StockQuantity, StringFormat='موجودی: {0}'}" FontSize="10" TextColor="#176447" />
+                                            </VerticalStackLayout>
+                                            <Button Grid.Column="2"
+                                                    Text="ویرایش"
+                                                    CommandParameter="{Binding .}"
+                                                    Clicked="OnEditExistingProductClicked"
+                                                    Style="{StaticResource InventoryOutlineButton}"
+                                                    VerticalOptions="Center" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+
+                        <Label x:Name="SelectedStockLabel" Text="برای عملیات، یک کالا را انتخاب کنید."
+                               FontSize="11" TextColor="#315C47" />
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" FlowDirection="RightToLeft">
+                            <Border BackgroundColor="#F9FCFA" Stroke="#D5E5DA" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 10" Padding="9,0">
+                                <Entry x:Name="MovementQuantity" Placeholder="تعداد عملیات" Keyboard="Numeric"
+                                       Style="{StaticResource InventoryFieldEntry}" />
+                            </Border>
+                            <Border Grid.Column="1" BackgroundColor="#F9FCFA" Stroke="#D5E5DA" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 10" Padding="9,0">
+                                <Entry x:Name="MovementDestination" Placeholder="مقصد انتقال"
+                                       Style="{StaticResource InventoryFieldEntry}" />
+                            </Border>
+                            <Border Grid.Column="2" BackgroundColor="#F9FCFA" Stroke="#D5E5DA" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 10" Padding="9,0">
+                                <Entry x:Name="MovementNotes" Placeholder="توضیح عملیات"
+                                       Style="{StaticResource InventoryFieldEntry}" />
+                            </Border>
+                        </Grid>
+                        <FlexLayout Direction="Row" Wrap="Wrap" AlignItems="Center" JustifyContent="Start">
+                            <Button Text="انتقال" Clicked="OnTransferClicked"
+                                    Style="{StaticResource InventoryActionButton}"
+                                    BackgroundColor="#E7F0FA" TextColor="#315C87" Margin="0,0,7,5" />
+                            <Button Text="ثبت خرابی" Clicked="OnDamageClicked"
+                                    Style="{StaticResource InventoryActionButton}"
+                                    BackgroundColor="#FFF3E8" TextColor="#A45B17" Margin="0,0,7,5" />
+                            <Button Text="برگشت کالا" Clicked="OnReturnClicked"
+                                    Style="{StaticResource InventoryActionButton}"
+                                    BackgroundColor="#E7F3EB" TextColor="#175B43" Margin="0,0,7,5" />
+                        </FlexLayout>
+                        <Label Text="تاریخچه عملیات کالا" FontAttributes="Bold" FontSize="12" TextColor="#18382E" />
+                        <VerticalStackLayout x:Name="MovementHistory" Spacing="4" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+
+        </VerticalStackLayout>
+    </ScrollView>
 </ContentPage>
