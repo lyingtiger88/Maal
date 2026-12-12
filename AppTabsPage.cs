@@ -25,6 +25,7 @@ public sealed class AppTabsPage : Shell
         _settings = new SettingsPage(database, sales);
 
         Title = "MAAL";
+        FlowDirection = FlowDirection.RightToLeft;
         BackgroundColor = Color.FromArgb("#F7F5F2");
 
         Shell.SetTabBarBackgroundColor(this, Colors.White);
