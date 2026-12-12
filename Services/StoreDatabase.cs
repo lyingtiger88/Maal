@@ -60,6 +60,11 @@ public sealed class StoreDatabase
             await _db.CreateTableAsync<ZarrProductSnapshot>();
             await _db.CreateTableAsync<ZarrProductMapping>();
             await _db.CreateTableAsync<ZarrSaleOutbox>();
+            var zarrOutboxColumns = await _db.QueryAsync<SaleColumnInfo>("PRAGMA table_info(ZarrSaleOutbox)");
+            if (!zarrOutboxColumns.Any(x => x.name == "CompanyId"))
+                await _db.ExecuteAsync("ALTER TABLE ZarrSaleOutbox ADD COLUMN CompanyId TEXT NOT NULL DEFAULT ''");
+            if (!zarrOutboxColumns.Any(x => x.name == "WarehouseId"))
+                await _db.ExecuteAsync("ALTER TABLE ZarrSaleOutbox ADD COLUMN WarehouseId TEXT NOT NULL DEFAULT ''");
             await _db.CreateTableAsync<StoreExpense>();
             await _db.CreateTableAsync<StoreReminder>();
             var categorySeed = await _db.Table<AppSetting>()
