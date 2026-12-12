@@ -411,7 +411,7 @@ public sealed class SettingsPage : ContentPage
             }
         };
 
-        var sync = SmallButton("همگام‌سازی کالا و موجودی", "#2457C5");
+        var sync = SmallButton("همگام‌سازی کالا، موجودی و فروش‌ها", "#2457C5");
         sync.Clicked += async (_, _) =>
         {
             try
@@ -420,11 +420,18 @@ public sealed class SettingsPage : ContentPage
                 var result = await _zarrIntegration.SyncAsync();
                 _zarrIntegrationStatus.Text = "همگام‌سازی موفق؛ " +
                     result.ProductCount.ToString(CultureInfo.InvariantCulture) +
-                    " کالا دریافت شد.";
+                    " کالا دریافت شد و " +
+                    result.SyncedSalesCount.ToString(CultureInfo.InvariantCulture) +
+                    " فروش در زر ثبت شد.";
                 _zarrSnapshotSummary.Text =
                     "انبار: " + result.WarehouseName +
                     " | کالاهای دارای موجودی: " +
                     result.InStockProductCount.ToString(CultureInfo.InvariantCulture) +
+                    " | تطبیق خودکار کالا: " +
+                    result.AutoMappedProductCount.ToString(CultureInfo.InvariantCulture) +
+                    " | فروش نیازمند بررسی: " +
+                    result.NeedsAttentionSalesCount.ToString(CultureInfo.InvariantCulture) +
+                    " | ارز پایه: " + result.BaseCurrencyName +
                     " | زمان: " + result.SyncedAtUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm");
             }
             catch (Exception ex)
@@ -484,7 +491,7 @@ public sealed class SettingsPage : ContentPage
                 _zarrSnapshotSummary,
                 new Label
                 {
-                    Text = "در این مرحله اطلاعات فقط خوانده و ذخیره می‌شوند؛ فروش و مرجوعی مال هنوز به اسناد زر ارسال نمی‌شوند. برای اتصال بین دستگاه‌ها، API زر باید روی HTTPS در دسترس باشد.",
+                    Text = "فروش‌های نقدی و کارت‌خوان با مجوز sales.write، پس از تطبیق یکتای SKU یا بارکد و یکسان بودن ارز فروشگاه با ارز پایه زر ارسال می‌شوند. فروش نسیه تا زمان نگاشت مشتری ارسال نمی‌شود. برای اتصال بین دستگاه‌ها، API زر باید روی HTTPS در دسترس باشد.",
                     FontSize = 10,
                     TextColor = Color.FromArgb("#9A6B00")
                 }
@@ -503,13 +510,21 @@ public sealed class SettingsPage : ContentPage
                 : "zarr_int_...";
             var lastSync = await _zarrIntegration.GetLastSyncAsync();
             var warehouse = await _zarrIntegration.GetWarehouseNameAsync();
+            var currency = await _zarrIntegration.GetBaseCurrencyNameAsync();
             var snapshot = await _db.GetZarrSnapshotAsync();
+            var queuedSales = await _db.GetPendingZarrSalesAsync();
+            var attentionSales = queuedSales.Count(x => x.Status == "NeedsAttention");
 
             _zarrSnapshotSummary.Text = snapshot.Count == 0
                 ? "هنوز snapshot از زر دریافت نشده است."
                 : "انبار: " + (warehouse ?? "نامشخص") +
                   " | کالاهای همگام‌شده: " +
                   snapshot.Count.ToString(CultureInfo.InvariantCulture) +
+                  " | ارز پایه: " + (currency ?? "نامشخص") +
+                  " | فروش‌های ارسال‌نشده: " +
+                  queuedSales.Count.ToString(CultureInfo.InvariantCulture) +
+                  " | نیازمند بررسی: " +
+                  attentionSales.ToString(CultureInfo.InvariantCulture) +
                   " | آخرین همگام‌سازی: " + (lastSync ?? "نامشخص");
             if (string.IsNullOrWhiteSpace(_zarrIntegrationStatus.Text))
             {
