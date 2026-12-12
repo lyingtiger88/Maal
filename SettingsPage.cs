@@ -582,8 +582,8 @@ public sealed class SettingsPage : ContentPage
                     {
                         await _db.SaveZarrProductMappingAsync(remote.ExternalProductId, selected.Id);
                         _zarrIntegrationStatus.Text = "تطبیق «" + remote.Name + "» ذخیره شد.";
-                        _ = _zarrIntegration.TrySyncPendingSalesOnlyAsync();
-                        await LoadZarrProductMappingsAsync();
+                        await _zarrIntegration.TrySyncPendingSalesOnlyAsync();
+                        await LoadZarrIntegrationSettingsAsync();
                     }
                     catch (Exception ex)
                     {
