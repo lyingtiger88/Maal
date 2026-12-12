@@ -851,6 +851,31 @@ public sealed class StoreDatabase
         await InitializeAsync();
         return await _db.Table<CustomerLedgerEntry>().Where(x=>x.CustomerId==customerId).ToListAsync();
     }
+
+    public async Task<List<CustomerLedgerEntry>> GetAllCustomerLedgerEntriesAsync()
+    {
+        await InitializeAsync();
+        return await _db.Table<CustomerLedgerEntry>()
+            .OrderByDescending(x => x.CreatedUtc)
+            .ToListAsync();
+    }
+
+    public async Task<List<Sale>> GetCustomerSalesAsync(int customerId)
+    {
+        await InitializeAsync();
+        return await _db.Table<Sale>()
+            .Where(x => x.CustomerId == customerId)
+            .OrderByDescending(x => x.SoldAtUtc)
+            .ToListAsync();
+    }
+
+    public async Task<List<SaleItem>> GetCustomerSaleItemsAsync(int customerId)
+    {
+        await InitializeAsync();
+        return await _db.QueryAsync<SaleItem>(
+            "SELECT SaleItems.* FROM SaleItems INNER JOIN Sales ON Sales.Id = SaleItems.SaleId WHERE Sales.CustomerId = ? ORDER BY Sales.SoldAtUtc DESC",
+            customerId);
+    }
     public async Task AddCustomerLedgerEntryAsync(int customerId, decimal amount, string description)
     {
         await EnsureWriteAllowedAsync();
