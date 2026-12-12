@@ -463,6 +463,7 @@ public sealed class SettingsPage : ContentPage
                 _zarrToken.Text = string.Empty;
                 _zarrIntegrationStatus.Text = "اتصال زر قطع شد.";
                 _zarrSnapshotSummary.Text = string.Empty;
+                _zarrProductMappingList.Children.Clear();
             }
             catch (Exception ex)
             {
