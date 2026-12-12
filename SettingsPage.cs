@@ -514,6 +514,9 @@ public sealed class SettingsPage : ContentPage
             var snapshot = await _db.GetZarrSnapshotAsync();
             var queuedSales = await _db.GetPendingZarrSalesAsync();
             var attentionSales = queuedSales.Count(x => x.Status == "NeedsAttention");
+            var latestSalesError = queuedSales
+                .FirstOrDefault(x => x.Status == "NeedsAttention" && !string.IsNullOrWhiteSpace(x.LastError))
+                ?.LastError;
 
             _zarrSnapshotSummary.Text = snapshot.Count == 0
                 ? "هنوز snapshot از زر دریافت نشده است."
@@ -525,6 +528,7 @@ public sealed class SettingsPage : ContentPage
                   queuedSales.Count.ToString(CultureInfo.InvariantCulture) +
                   " | نیازمند بررسی: " +
                   attentionSales.ToString(CultureInfo.InvariantCulture) +
+                  (string.IsNullOrWhiteSpace(latestSalesError) ? string.Empty : " | خطا: " + latestSalesError) +
                   " | آخرین همگام‌سازی: " + (lastSync ?? "نامشخص");
             if (string.IsNullOrWhiteSpace(_zarrIntegrationStatus.Text))
             {
