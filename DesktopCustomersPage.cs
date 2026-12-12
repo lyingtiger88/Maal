@@ -179,7 +179,7 @@ public sealed class DesktopCustomersPage : ContentPage
         Content = new ScrollView
         {
             Orientation = ScrollOrientation.Vertical,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Default,
             Content = pageContent
         };
 
@@ -980,7 +980,8 @@ public sealed class DesktopCustomersPage : ContentPage
         if (string.IsNullOrWhiteSpace(description))
             description = _entryMode == "Invoice" ? "فاکتور دستی مشتری" : "دریافت وجه از مشتری";
 
-        var localDate = DateTime.SpecifyKind(_entryDate.Date.Date.AddHours(12), DateTimeKind.Local);
+        var selectedDate = _entryDate.Date ?? DateTime.Today;
+        var localDate = DateTime.SpecifyKind(selectedDate.Date.AddHours(12), DateTimeKind.Local);
         try
         {
             if (_entryMode == "Invoice")
