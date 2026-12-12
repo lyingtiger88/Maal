@@ -152,6 +152,16 @@ public sealed class ZarrIntegrationService
             .GroupBy(x => x.ProductId)
             .ToDictionary(x => x.Key, x => x.First());
         var syncedAt = DateTime.UtcNow;
+        var previousCompanyId = await _database.GetSettingAsync(LastCompanyIdKey);
+        var previousWarehouseId = await _database.GetSettingAsync(LastWarehouseIdKey);
+        if ((!string.IsNullOrWhiteSpace(previousCompanyId) &&
+             !string.Equals(previousCompanyId, snapshot.CompanyId.ToString(), StringComparison.OrdinalIgnoreCase)) ||
+            (!string.IsNullOrWhiteSpace(previousWarehouseId) &&
+             !string.Equals(previousWarehouseId, snapshot.WarehouseId?.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase)))
+        {
+            await _database.ClearZarrProductMappingsAsync();
+        }
+
         var localSnapshot = (snapshot.Products ?? [])
             .Select(product =>
             {
@@ -221,6 +231,7 @@ public sealed class ZarrIntegrationService
         await _database.SetSettingAsync(LastCompanyIdKey, string.Empty);
         await _database.SetSettingAsync(LastWarehouseIdKey, string.Empty);
         await _database.ClearZarrSnapshotAsync();
+        await _database.ClearZarrProductMappingsAsync();
     }
 
     private async Task<ZarrSalesSyncResult> SyncPendingSalesAsync(
