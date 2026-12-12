@@ -20,6 +20,7 @@ public sealed class ZarrIntegrationService
     private const string LastCompanyIdKey = "integration.zarr.companyId";
     private const string LastWarehouseIdKey = "integration.zarr.warehouseId";
 
+    private static readonly SemaphoreSlim SalesSyncGate = new(1, 1);
     private readonly StoreDatabase _database;
     private readonly HttpClient _httpClient = new() { Timeout = TimeSpan.FromSeconds(60) };
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -262,6 +263,33 @@ public sealed class ZarrIntegrationService
     }
 
     private async Task<ZarrSalesSyncResult> SyncPendingSalesAsync(
+        string apiBaseUrl,
+        string token,
+        string companyId,
+        string warehouseId,
+        string baseCurrencyCode,
+        string baseCurrencyName,
+        string? baseCurrencySymbol)
+    {
+        await SalesSyncGate.WaitAsync();
+        try
+        {
+            return await SyncPendingSalesCoreAsync(
+                apiBaseUrl,
+                token,
+                companyId,
+                warehouseId,
+                baseCurrencyCode,
+                baseCurrencyName,
+                baseCurrencySymbol);
+        }
+        finally
+        {
+            SalesSyncGate.Release();
+        }
+    }
+
+    private async Task<ZarrSalesSyncResult> SyncPendingSalesCoreAsync(
         string apiBaseUrl,
         string token,
         string companyId,
