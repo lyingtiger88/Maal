@@ -42,7 +42,8 @@
 - [x] تطبیق خودکار کالا با SKU/بارکد یکتای زر
 - [x] صف آفلاین فروش با شناسه خارجی پایدار و ارسال idempotent فروش نقدی/کارت‌خوان به زر
 - [x] ثبت فاکتور، خروج موجودی و سند حسابداری در زر
-- [ ] نگاشت دستی کالا و مشتری برای فروش نسیه و مرجوعی
+- [x] رابط نگاشت دستی کالاهای بدون تطبیق در تنظیمات مال
+- [ ] نگاشت مشتری برای فروش نسیه، مرجوعی و بازنگاشت امن کالا
 - [ ] مدیریت ساختار شرکت مادر، شعبه و انبارهای مجاز
 
 ## نکته مهم حسابداری
@@ -93,7 +94,8 @@
 - [x] Auto-map products using unique exact SKU/barcode matches
 - [x] Durable offline sales outbox with stable external IDs and idempotent cash/POS posting to Zarr
 - [x] Create Zarr sales invoices, stock issues and accounting journals
-- [ ] Manual product/customer mapping for credit sales and returns
+- [x] Manual mapping controls for unmatched products in MAAL Settings
+- [ ] Customer mapping for credit sales, returns and safe mapping reassignment
 - [ ] Parent-company, branch and allowed-warehouse management
 
 ## Important accounting note
