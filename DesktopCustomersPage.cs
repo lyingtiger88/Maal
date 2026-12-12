@@ -912,15 +912,17 @@ public sealed class DesktopCustomersPage : ContentPage
         try
         {
             var wasEditing = _editingCustomerId > 0;
+            var editingId = _editingCustomerId;
             var customer = new Customer
             {
-                Id = _editingCustomerId,
+                Id = editingId,
                 Name = _name.Text.Trim(),
                 Phone = _phone.Text?.Trim() ?? "",
                 Address = _address.Text?.Trim() ?? "",
                 Notes = _notes.Text?.Trim() ?? ""
             };
-            var id = await _db.SaveCustomerAsync(customer);
+            var savedId = await _db.SaveCustomerAsync(customer);
+            var id = wasEditing ? editingId : savedId;
             _selectedCustomer = new Customer { Id = id };
             ResetCustomerForm();
             await RefreshPageAsync();
