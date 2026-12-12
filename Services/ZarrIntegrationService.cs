@@ -14,6 +14,7 @@ public sealed class ZarrIntegrationService
     private const string LastSyncKey = "integration.zarr.lastSyncUtc";
     private const string WarehouseNameKey = "integration.zarr.warehouseName";
     private const string IntegrationEnabledKey = "integration.zarr.enabled";
+    private const string SalesWriteEnabledKey = "integration.zarr.salesWriteEnabled";
     private const string BaseCurrencyCodeKey = "integration.zarr.baseCurrencyCode";
     private const string BaseCurrencyNameKey = "integration.zarr.baseCurrencyName";
     private const string BaseCurrencySymbolKey = "integration.zarr.baseCurrencySymbol";
@@ -48,6 +49,12 @@ public sealed class ZarrIntegrationService
 
     public Task<string?> GetBaseCurrencyNameAsync()
         => _database.GetSettingAsync(BaseCurrencyNameKey);
+
+    public async Task<bool> GetSalesWriteEnabledAsync()
+        => string.Equals(
+            await _database.GetSettingAsync(SalesWriteEnabledKey),
+            "true",
+            StringComparison.OrdinalIgnoreCase);
 
     public async Task<bool> HasSavedTokenAsync()
         => !string.IsNullOrWhiteSpace(await SecureStorage.Default.GetAsync(TokenKey));
@@ -108,6 +115,7 @@ public sealed class ZarrIntegrationService
         await _database.SetSettingAsync(BaseCurrencySymbolKey, string.Empty);
         await _database.SetSettingAsync(LastCompanyIdKey, string.Empty);
         await _database.SetSettingAsync(LastWarehouseIdKey, string.Empty);
+        await _database.SetSettingAsync(SalesWriteEnabledKey, "false");
         await _database.ClearZarrSnapshotAsync();
         await _database.ClearZarrProductMappingsAsync();
         await _database.SetSettingAsync(IntegrationEnabledKey, "true");
@@ -121,7 +129,9 @@ public sealed class ZarrIntegrationService
                 ?.Trim()
                 .TrimEnd('/');
             var token = await SecureStorage.Default.GetAsync(TokenKey);
-            if (string.IsNullOrWhiteSpace(apiBaseUrl) || string.IsNullOrWhiteSpace(token))
+            if (string.IsNullOrWhiteSpace(apiBaseUrl) ||
+                string.IsNullOrWhiteSpace(token) ||
+                !await GetSalesWriteEnabledAsync())
                 return;
 
             var currencyCode = await _database.GetSettingAsync(BaseCurrencyCodeKey) ?? string.Empty;
@@ -180,6 +190,9 @@ public sealed class ZarrIntegrationService
             .GroupBy(x => x.ProductId)
             .ToDictionary(x => x.Key, x => x.First());
         var syncedAt = DateTime.UtcNow;
+        await _database.SetSettingAsync(
+            SalesWriteEnabledKey,
+            snapshot.SalesWriteEnabled ? "true" : "false");
         var previousCompanyId = await _database.GetSettingAsync(LastCompanyIdKey);
         var previousWarehouseId = await _database.GetSettingAsync(LastWarehouseIdKey);
         if ((!string.IsNullOrWhiteSpace(previousCompanyId) &&
@@ -258,6 +271,7 @@ public sealed class ZarrIntegrationService
         await _database.SetSettingAsync(BaseCurrencySymbolKey, string.Empty);
         await _database.SetSettingAsync(LastCompanyIdKey, string.Empty);
         await _database.SetSettingAsync(LastWarehouseIdKey, string.Empty);
+        await _database.SetSettingAsync(SalesWriteEnabledKey, "false");
         await _database.ClearZarrSnapshotAsync();
         await _database.ClearZarrProductMappingsAsync();
     }
@@ -301,6 +315,19 @@ public sealed class ZarrIntegrationService
         var pending = await _database.GetPendingZarrSalesAsync();
         if (pending.Count == 0)
             return new ZarrSalesSyncResult(0, 0, 0);
+
+        if (!await GetSalesWriteEnabledAsync())
+        {
+            foreach (var outbox in pending)
+            {
+                await _database.UpdateZarrSaleOutboxAsync(
+                    outbox.SaleId,
+                    "NeedsAttention",
+                    "اتصال زر مجوز sales.write ندارد؛ فروش محلی حفظ شده اما به زر ارسال نمی‌شود.");
+            }
+
+            return new ZarrSalesSyncResult(0, 0, pending.Count);
+        }
 
         var mappings = await _database.GetZarrProductMappingsAsync();
         var mappingByLocalProduct = mappings.ToDictionary(x => x.LocalProductId);
@@ -563,6 +590,7 @@ public sealed class ZarrIntegrationService
         public string? BaseCurrencyCode { get; set; }
         public string? BaseCurrencyName { get; set; }
         public string? BaseCurrencySymbol { get; set; }
+        public bool SalesWriteEnabled { get; set; }
         public List<ZarrMaalProductDto>? Products { get; set; }
         public List<ZarrMaalInventoryDto>? Inventory { get; set; }
         public DateTimeOffset GeneratedAtUtc { get; set; }
