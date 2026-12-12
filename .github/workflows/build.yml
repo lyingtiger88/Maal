@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   build-android:
-    runs-on: windows-2022
+    runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
       - name: Checkout
@@ -29,6 +29,11 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
       - name: Verify pinned SDK
         run: dotnet --version
       - name: Install Android MAUI workload
