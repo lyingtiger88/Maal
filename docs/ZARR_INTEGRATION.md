@@ -14,7 +14,7 @@ MAAL can connect to a Zarr company and receive a read-only snapshot of its produ
 6. Copy the one-time token and the reachable HTTPS API URL into MAAL Settings → اتصال به زر.
 7. Save and run a synchronization.
 
-The token is stored using MAUI SecureStorage. The API URL and sync metadata are stored in MAAL's local SQLite settings table. While MAAL is running and its subscription permits writes, it pulls the catalog/stock snapshot and refreshes it every 15 minutes. A manual sync is also available in Settings.
+The Zarr company-level Mobile Companion policy (allowing or revoking Android/iOS companion sessions) remains managed in Zarr Settings; it is separate from this MAAL connector token. The token is stored using MAUI SecureStorage. The API URL and sync metadata are stored in MAAL's local SQLite settings table. While MAAL is running and its subscription permits writes, it pulls the catalog/stock snapshot and refreshes it every 15 minutes. A manual sync is also available in Settings.
 
 ## Imported data
 
