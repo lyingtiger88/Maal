@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/store-mvp
+      - feature/maal-sales-writeback
     paths:
       - '**.cs'
       - '**.xaml'
@@ -39,6 +40,12 @@ jobs:
         run: |
           dotnet --version
           gh --version
+
+      - name: Setup Java for Android MAUI
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
       - name: Install MAUI Windows workload
         run: dotnet workload install maui-windows
@@ -271,6 +278,78 @@ jobs:
 
           gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title "MAAL Windows build #${{ github.run_number }}" --notes $notes
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install Android MAUI workload
+        run: dotnet workload install maui-android
+
+      - name: Restore Android target
+        run: dotnet restore AdvancedShoppingApp.csproj -p:TargetFrameworks=net10.0-android
+
+      - name: Publish upgradeable Android APK
+        run: dotnet publish AdvancedShoppingApp.csproj -f net10.0-android -p:TargetFrameworks=net10.0-android -c Release --no-restore -p:AndroidPackageFormat=apk -p:ApplicationVersion=${{ github.run_number }} -p:ApplicationDisplayVersion=0.1.${{ github.run_number }}
+
+      - name: Prepare Android release assets
+        shell: pwsh
+        run: |
+          $apkDirectory = "bin/Release/net10.0-android/publish"
+          $apkFiles = @(Get-ChildItem -LiteralPath $apkDirectory -Filter "*.apk" -File)
+          if ($apkFiles.Count -eq 0) { throw "No Android APK files were produced." }
+
+          $versionInfo = [ordered]@{
+            product = "MAAL"
+            platform = "Android"
+            version = "0.1.${{ github.run_number }}"
+            build = [int]"${{ github.run_number }}"
+            commit = $env:GITHUB_SHA
+            builtAtUtc = (Get-Date).ToUniversalTime().ToString("o")
+            packages = @($apkFiles | ForEach-Object { $_.Name })
+          }
+          $manifestPath = Join-Path $apkDirectory "version.json"
+          $versionInfo | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+
+          $checksumPath = Join-Path $apkDirectory "SHA256SUMS.txt"
+          $checksums = foreach ($apk in $apkFiles) {
+            $hash = (Get-FileHash -LiteralPath $apk.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($apk.Name)"
+          }
+          $checksums | Set-Content -LiteralPath $checksumPath -Encoding utf8
+
+      - name: Upload Android APK artifact (optional)
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: MAAL-Android-APK
+          path: |
+            bin/Release/net10.0-android/publish/*.apk
+            bin/Release/net10.0-android/publish/version.json
+            bin/Release/net10.0-android/publish/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Publish Android APK prerelease
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $apkDirectory = "bin/Release/net10.0-android/publish"
+          $apkFiles = @(Get-ChildItem -LiteralPath $apkDirectory -Filter "*.apk" -File)
+          if ($apkFiles.Count -eq 0) { throw "No Android APKs are available for release." }
+
+          $tag = "maal-android-${{ github.run_number }}-${{ github.run_attempt }}"
+          $assets = @($apkFiles | ForEach-Object { "$($_.FullName)#$($_.Name)" })
+          $assets += Join-Path $apkDirectory "version.json"
+          $assets += Join-Path $apkDirectory "SHA256SUMS.txt"
+
+          gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title "MAAL Android build #${{ github.run_number }}" --notes "Automated Android APK build. versionCode and display version are derived from the GitHub build number. Verify the package using SHA256SUMS.txt."
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Print Android download page
+        shell: pwsh
+        run: |
+          $tag = "maal-android-${{ github.run_number }}-${{ github.run_attempt }}"
+          $releaseUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$tag"
+          "## MAAL Android build #${{ github.run_number }}" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          "[Download Android APK]($releaseUrl)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
       - name: Print download page
         shell: pwsh

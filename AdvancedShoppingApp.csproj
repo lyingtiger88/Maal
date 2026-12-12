@@ -23,10 +23,13 @@
     <PackageReference Include="ZXing.Net.Maui.Controls" Version="0.5.2" />
     <PackageReference Include="QuestPDF" Version="2025.7.3" />
     <PackageReference Include="sqlite-net-pcl" Version="1.9.172" />
+    <!-- Pin native SQLite binaries to a current upstream release instead of the vulnerable transitive 2.1.2 assets. -->
+    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.14" />
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-android'">
     <!-- Align AndroidX tracing artifacts to prevent duplicate TraceKt classes. -->
     <PackageReference Include="Xamarin.AndroidX.Tracing.Tracing" Version="1.3.0.4" />
     <PackageReference Include="Xamarin.AndroidX.Tracing.Tracing.Ktx" Version="1.3.0.4" />
+    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3.android" Version="2.1.14" />
   </ItemGroup>
 </Project>

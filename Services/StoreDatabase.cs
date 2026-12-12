@@ -8,6 +8,9 @@ namespace AdvancedShoppingApp.Services;
 
 public sealed class StoreDatabase
 {
+    private const string ZarrIntegrationEnabledKey = "integration.zarr.enabled";
+    private const string ZarrSalesWriteEnabledKey = "integration.zarr.salesWriteEnabled";
+    private readonly SemaphoreSlim _zarrMappingLock = new(1, 1);
     private SQLiteAsyncConnection _db;
     private readonly string _dbPath;
     private readonly SubscriptionService _subscriptionService;
@@ -57,6 +60,13 @@ public sealed class StoreDatabase
             await _db.CreateTableAsync<ShiftAttendance>();
             await _db.CreateTableAsync<StockMovement>();
             await _db.CreateTableAsync<ZarrProductSnapshot>();
+            await _db.CreateTableAsync<ZarrProductMapping>();
+            await _db.CreateTableAsync<ZarrSaleOutbox>();
+            var zarrOutboxColumns = await _db.QueryAsync<SaleColumnInfo>("PRAGMA table_info(ZarrSaleOutbox)");
+            if (!zarrOutboxColumns.Any(x => x.name == "CompanyId"))
+                await _db.ExecuteAsync("ALTER TABLE ZarrSaleOutbox ADD COLUMN CompanyId TEXT NOT NULL DEFAULT ''");
+            if (!zarrOutboxColumns.Any(x => x.name == "WarehouseId"))
+                await _db.ExecuteAsync("ALTER TABLE ZarrSaleOutbox ADD COLUMN WarehouseId TEXT NOT NULL DEFAULT ''");
             await _db.CreateTableAsync<StoreExpense>();
             await _db.CreateTableAsync<StoreReminder>();
             var categorySeed = await _db.Table<AppSetting>()
@@ -770,6 +780,21 @@ public sealed class StoreDatabase
                 item.SaleId = sale.Id;
                 conn.Insert(item);
             }
+
+            if (conn.Find<AppSetting>(ZarrIntegrationEnabledKey)?.Value == "true" &&
+                conn.Find<AppSetting>(ZarrSalesWriteEnabledKey)?.Value == "true")
+            {
+                var linkedSnapshot = conn.Table<ZarrProductSnapshot>().FirstOrDefault();
+                conn.Insert(new ZarrSaleOutbox
+                {
+                    SaleId = sale.Id,
+                    ExternalSaleId = Guid.NewGuid().ToString("N"),
+                    CompanyId = linkedSnapshot?.CompanyId ?? string.Empty,
+                    WarehouseId = linkedSnapshot?.WarehouseId ?? string.Empty,
+                    Status = "Pending",
+                    CreatedUtc = DateTime.UtcNow
+                });
+            }
         });
 
         return sale;
@@ -963,6 +988,199 @@ public sealed class StoreDatabase
         await InitializeAsync();
         return await _db.Table<SaleItem>().Where(x => x.SaleId == saleId).ToListAsync();
     }
+    public async Task<Sale?> GetSaleAsync(int saleId)
+    {
+        await InitializeAsync();
+        return await _db.FindAsync<Sale>(saleId);
+    }
+
+    public async Task<List<ZarrProductMapping>> GetZarrProductMappingsAsync()
+    {
+        await InitializeAsync();
+        return await _db.Table<ZarrProductMapping>().ToListAsync();
+    }
+
+    public async Task ClearZarrProductMappingsAsync()
+    {
+        await EnsureWriteAllowedAsync();
+        await InitializeAsync();
+        await _db.DeleteAllAsync<ZarrProductMapping>();
+    }
+
+    public async Task SaveZarrProductMappingAsync(string externalProductId, int localProductId)
+    {
+        await EnsureWriteAllowedAsync();
+        await InitializeAsync();
+
+        var remote = await _db.FindAsync<ZarrProductSnapshot>(externalProductId);
+        if (remote is null)
+            throw new InvalidOperationException("کالای زر در snapshot فعلی پیدا نشد.");
+
+        var local = await _db.FindAsync<Product>(localProductId);
+        if (local is null)
+            throw new InvalidOperationException("کالای محلی انتخاب‌شده پیدا نشد.");
+
+        var existingExternal = await _db.FindAsync<ZarrProductMapping>(externalProductId);
+        if (existingExternal is not null)
+        {
+            if (existingExternal.LocalProductId != localProductId)
+                throw new InvalidOperationException("این کالای زر قبلاً به کالای محلی دیگری متصل شده است.");
+            existingExternal.MappingSource = "Manual";
+            existingExternal.UpdatedUtc = DateTime.UtcNow;
+            await _db.UpdateAsync(existingExternal);
+            return;
+        }
+
+        var existingLocal = await _db.Table<ZarrProductMapping>()
+            .Where(x => x.LocalProductId == localProductId)
+            .FirstOrDefaultAsync();
+        if (existingLocal is not null)
+            throw new InvalidOperationException("این کالای محلی قبلاً به کالای دیگری در زر متصل شده است.");
+
+        await _db.InsertAsync(new ZarrProductMapping
+        {
+            ExternalProductId = externalProductId,
+            LocalProductId = localProductId,
+            MappingSource = "Manual",
+            UpdatedUtc = DateTime.UtcNow
+        });
+    }
+
+    public async Task<int> AutoMapZarrProductsAsync(IReadOnlyList<ZarrProductSnapshot> snapshots)
+    {
+        await _zarrMappingLock.WaitAsync();
+        try
+        {
+            await EnsureWriteAllowedAsync();
+            await InitializeAsync();
+
+            var products = await _db.Table<Product>().ToListAsync();
+            var existing = await _db.Table<ZarrProductMapping>().ToListAsync();
+            var mappedExternalIds = existing
+                .Select(x => x.ExternalProductId)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var usedLocalIds = existing.Select(x => x.LocalProductId).ToHashSet();
+            var uniqueRemoteSkus = snapshots
+                .Where(x => !string.IsNullOrWhiteSpace(x.Sku))
+                .GroupBy(x => x.Sku.Trim(), StringComparer.OrdinalIgnoreCase)
+                .Where(x => x.Count() == 1)
+                .Select(x => x.Key)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var uniqueRemoteBarcodes = snapshots
+                .Where(x => !string.IsNullOrWhiteSpace(x.Barcode))
+                .GroupBy(x => x.Barcode.Trim(), StringComparer.OrdinalIgnoreCase)
+                .Where(x => x.Count() == 1)
+                .Select(x => x.Key)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var additions = new List<ZarrProductMapping>();
+
+            foreach (var remote in snapshots)
+            {
+                if (mappedExternalIds.Contains(remote.ExternalProductId))
+                    continue;
+
+                var sku = remote.Sku?.Trim();
+                var candidates = string.IsNullOrWhiteSpace(sku) || !uniqueRemoteSkus.Contains(sku)
+                    ? new List<Product>()
+                    : products.Where(x =>
+                        !string.IsNullOrWhiteSpace(x.Sku) &&
+                        string.Equals(x.Sku.Trim(), sku, StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+
+                if (candidates.Count != 1 || usedLocalIds.Contains(candidates[0].Id))
+                    candidates.Clear();
+
+                if (candidates.Count == 0 &&
+                    !string.IsNullOrWhiteSpace(remote.Barcode) &&
+                    uniqueRemoteBarcodes.Contains(remote.Barcode.Trim()))
+                {
+                    var barcodeCandidates = products.Where(x =>
+                        !string.IsNullOrWhiteSpace(x.Barcode) &&
+                        string.Equals(x.Barcode.Trim(), remote.Barcode.Trim(), StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+
+                    if (barcodeCandidates.Count == 1 &&
+                        !usedLocalIds.Contains(barcodeCandidates[0].Id))
+                    {
+                        candidates = barcodeCandidates;
+                    }
+                }
+
+                if (candidates.Count != 1)
+                    continue;
+
+                var mapping = new ZarrProductMapping
+                {
+                    ExternalProductId = remote.ExternalProductId,
+                    LocalProductId = candidates[0].Id,
+                    MappingSource = "Auto",
+                    UpdatedUtc = DateTime.UtcNow
+                };
+                additions.Add(mapping);
+                mappedExternalIds.Add(mapping.ExternalProductId);
+                usedLocalIds.Add(mapping.LocalProductId);
+            }
+
+            if (additions.Count > 0)
+                await _db.InsertAllAsync(additions);
+
+            return additions.Count;
+        }
+        finally
+        {
+            _zarrMappingLock.Release();
+        }
+    }
+
+    public async Task<List<ZarrSaleOutbox>> GetPendingZarrSalesAsync(int count = 100)
+    {
+        await InitializeAsync();
+        return await _db.Table<ZarrSaleOutbox>()
+            .Where(x => x.Status != "Synced")
+            .OrderBy(x => x.CreatedUtc)
+            .Take(Math.Clamp(count, 1, 250))
+            .ToListAsync();
+    }
+
+    public async Task SetZarrSaleOutboxScopeAsync(int saleId, string companyId, string warehouseId)
+    {
+        await EnsureWriteAllowedAsync();
+        await InitializeAsync();
+        var row = await _db.FindAsync<ZarrSaleOutbox>(saleId);
+        if (row is null)
+            throw new InvalidOperationException("ردیف صف ارسال فروش پیدا نشد.");
+        if (string.IsNullOrWhiteSpace(row.CompanyId))
+            row.CompanyId = companyId;
+        if (string.IsNullOrWhiteSpace(row.WarehouseId))
+            row.WarehouseId = warehouseId;
+        await _db.UpdateAsync(row);
+    }
+
+    public async Task UpdateZarrSaleOutboxAsync(
+        int saleId,
+        string status,
+        string? error = null,
+        string? invoiceId = null,
+        string? invoiceNumber = null)
+    {
+        await EnsureWriteAllowedAsync();
+        await InitializeAsync();
+        var row = await _db.FindAsync<ZarrSaleOutbox>(saleId);
+        if (row is null)
+            throw new InvalidOperationException("ردیف صف ارسال فروش پیدا نشد.");
+        row.Status = status;
+        row.AttemptCount++;
+        row.LastAttemptUtc = DateTime.UtcNow;
+        row.LastError = error ?? string.Empty;
+        if (!string.IsNullOrWhiteSpace(invoiceId))
+            row.ZarrInvoiceId = invoiceId;
+        if (!string.IsNullOrWhiteSpace(invoiceNumber))
+            row.ZarrInvoiceNumber = invoiceNumber;
+        if (status == "Synced")
+            row.SyncedUtc = DateTime.UtcNow;
+        await _db.UpdateAsync(row);
+    }
+
 
     public async Task<List<Sale>> GetRecentSalesAsync(int count = 10)
     {

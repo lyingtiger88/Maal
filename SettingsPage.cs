@@ -22,6 +22,7 @@ public sealed class SettingsPage : ContentPage
     private readonly Entry _zarrToken = new() { Placeholder = "zarr_int_... (کلید در SecureStorage ذخیره می‌شود)", IsPassword = true };
     private readonly Label _zarrIntegrationStatus = new() { FontSize = 11, TextColor = Color.FromArgb("#087F70") };
     private readonly Label _zarrSnapshotSummary = new() { FontSize = 11, TextColor = Color.FromArgb("#64748B") };
+    private readonly VerticalStackLayout _zarrProductMappingList = new() { Spacing = 8 };
 
     private readonly Entry _newCategoryName = new() { Placeholder = "نام دسته‌بندی جدید" };
     private readonly VerticalStackLayout _categoryList = new() { Spacing = 7 };
@@ -411,7 +412,7 @@ public sealed class SettingsPage : ContentPage
             }
         };
 
-        var sync = SmallButton("همگام‌سازی کالا و موجودی", "#2457C5");
+        var sync = SmallButton("همگام‌سازی کالا، موجودی و فروش‌ها", "#2457C5");
         sync.Clicked += async (_, _) =>
         {
             try
@@ -420,12 +421,20 @@ public sealed class SettingsPage : ContentPage
                 var result = await _zarrIntegration.SyncAsync();
                 _zarrIntegrationStatus.Text = "همگام‌سازی موفق؛ " +
                     result.ProductCount.ToString(CultureInfo.InvariantCulture) +
-                    " کالا دریافت شد.";
+                    " کالا دریافت شد و " +
+                    result.SyncedSalesCount.ToString(CultureInfo.InvariantCulture) +
+                    " فروش در زر ثبت شد.";
                 _zarrSnapshotSummary.Text =
                     "انبار: " + result.WarehouseName +
                     " | کالاهای دارای موجودی: " +
                     result.InStockProductCount.ToString(CultureInfo.InvariantCulture) +
+                    " | تطبیق خودکار کالا: " +
+                    result.AutoMappedProductCount.ToString(CultureInfo.InvariantCulture) +
+                    " | فروش نیازمند بررسی: " +
+                    result.NeedsAttentionSalesCount.ToString(CultureInfo.InvariantCulture) +
+                    " | ارز پایه: " + result.BaseCurrencyName +
                     " | زمان: " + result.SyncedAtUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm");
+                await LoadZarrProductMappingsAsync();
             }
             catch (Exception ex)
             {
@@ -454,6 +463,7 @@ public sealed class SettingsPage : ContentPage
                 _zarrToken.Text = string.Empty;
                 _zarrIntegrationStatus.Text = "اتصال زر قطع شد.";
                 _zarrSnapshotSummary.Text = string.Empty;
+                _zarrProductMappingList.Children.Clear();
             }
             catch (Exception ex)
             {
@@ -469,7 +479,7 @@ public sealed class SettingsPage : ContentPage
                 SectionTitle("اتصال به زر | انبار مادر", "⇄"),
                 new Label
                 {
-                    Text = "کاتالوگ کالا و موجودی انبار انتخاب‌شده در زر را به‌صورت snapshot خواندنی دریافت کنید.",
+                    Text = "کاتالوگ و موجودی انبار منتخب را دریافت کنید و در صورت داشتن مجوز sales.write، فروش‌های مجاز صندوق را به زر ارسال کنید.",
                     FontSize = 11,
                     TextColor = Color.FromArgb("#64748B")
                 },
@@ -484,12 +494,141 @@ public sealed class SettingsPage : ContentPage
                 _zarrSnapshotSummary,
                 new Label
                 {
-                    Text = "در این مرحله اطلاعات فقط خوانده و ذخیره می‌شوند؛ فروش و مرجوعی مال هنوز به اسناد زر ارسال نمی‌شوند. برای اتصال بین دستگاه‌ها، API زر باید روی HTTPS در دسترس باشد.",
+                    Text = "تطبیق دستی کالاهای بدون SKU یا بارکد مشترک",
+                    FontSize = 11,
+                    FontAttributes = FontAttributes.Bold
+                },
+                _zarrProductMappingList,
+                new Label
+                {
+                    Text = "فروش‌های نقدی و کارت‌خوان با مجوز sales.write، پس از تطبیق کالا و یکسان بودن ارز فروشگاه با ارز پایه زر ارسال می‌شوند. فروش نسیه تا زمان نگاشت مشتری ارسال نمی‌شود. برای اتصال بین دستگاه‌ها، API زر باید روی HTTPS در دسترس باشد.",
                     FontSize = 10,
                     TextColor = Color.FromArgb("#9A6B00")
                 }
             }
         });
+    }
+
+    private async Task LoadZarrProductMappingsAsync()
+    {
+        try
+        {
+            _zarrProductMappingList.Children.Clear();
+            var snapshots = await _db.GetZarrSnapshotAsync();
+            if (snapshots.Count == 0)
+            {
+                _zarrProductMappingList.Children.Add(new Label
+                {
+                    Text = "پس از اولین همگام‌سازی، کالاهای نیازمند تطبیق در این قسمت نمایش داده می‌شوند.",
+                    FontSize = 10,
+                    TextColor = Color.FromArgb("#64748B")
+                });
+                return;
+            }
+
+            var mappings = await _db.GetZarrProductMappingsAsync();
+            var mappedExternalIds = mappings
+                .Select(x => x.ExternalProductId)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var usedLocalIds = mappings.Select(x => x.LocalProductId).ToHashSet();
+            var localProducts = (await _db.GetProductsAsync())
+                .Where(x => !usedLocalIds.Contains(x.Id))
+                .ToList();
+            var unmapped = snapshots
+                .Where(x => !mappedExternalIds.Contains(x.ExternalProductId))
+                .Take(12)
+                .ToList();
+
+            if (unmapped.Count == 0)
+            {
+                _zarrProductMappingList.Children.Add(new Label
+                {
+                    Text = "همه کالاهای snapshot یا به‌صورت خودکار یا دستی تطبیق داده شده‌اند.",
+                    FontSize = 10,
+                    TextColor = Color.FromArgb("#087F70")
+                });
+                return;
+            }
+
+            if (localProducts.Count == 0)
+            {
+                _zarrProductMappingList.Children.Add(new Label
+                {
+                    Text = "کالای محلی آزاد برای تطبیق وجود ندارد. ابتدا کالاهای صندوق را بررسی کنید.",
+                    FontSize = 10,
+                    TextColor = Color.FromArgb("#9A6B00")
+                });
+                return;
+            }
+
+            foreach (var remote in unmapped)
+            {
+                var picker = new Picker
+                {
+                    Title = "انتخاب کالای محلی صندوق",
+                    ItemsSource = localProducts,
+                    ItemDisplayBinding = new Binding(nameof(Product.Name))
+                };
+                var save = SmallButton("ثبت تطبیق", "#2457C5");
+                save.Clicked += async (_, _) =>
+                {
+                    if (picker.SelectedItem is not Product selected)
+                    {
+                        _zarrIntegrationStatus.Text = "ابتدا کالای محلی متناظر را انتخاب کنید.";
+                        return;
+                    }
+
+                    try
+                    {
+                        await _db.SaveZarrProductMappingAsync(remote.ExternalProductId, selected.Id);
+                        _zarrIntegrationStatus.Text = "تطبیق «" + remote.Name + "» ذخیره شد.";
+                        await _zarrIntegration.TrySyncPendingSalesOnlyAsync();
+                        await LoadZarrIntegrationSettingsAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        _zarrIntegrationStatus.Text = "ذخیره تطبیق انجام نشد: " + ex.Message;
+                    }
+                };
+
+                _zarrProductMappingList.Children.Add(new VerticalStackLayout
+                {
+                    Spacing = 5,
+                    Padding = new Thickness(0, 5),
+                    Children =
+                    {
+                        new Label
+                        {
+                            Text = remote.Name + " | SKU: " + remote.Sku + " | بارکد: " + remote.Barcode,
+                            FontSize = 11,
+                            TextColor = Color.FromArgb("#334155")
+                        },
+                        picker,
+                        save
+                    }
+                });
+            }
+
+            if (snapshots.Count(x => !mappedExternalIds.Contains(x.ExternalProductId)) > unmapped.Count)
+            {
+                _zarrProductMappingList.Children.Add(new Label
+                {
+                    Text = "برای جلوگیری از شلوغی، فقط ۱۲ کالای اول نمایش داده شده‌اند.",
+                    FontSize = 10,
+                    TextColor = Color.FromArgb("#64748B")
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            _zarrProductMappingList.Children.Clear();
+            _zarrProductMappingList.Children.Add(new Label
+            {
+                Text = "بارگذاری تطبیق کالاها انجام نشد: " + ex.Message,
+                FontSize = 10,
+                TextColor = Color.FromArgb("#B42318")
+            });
+        }
     }
 
     private async Task LoadZarrIntegrationSettingsAsync()
@@ -503,14 +642,32 @@ public sealed class SettingsPage : ContentPage
                 : "zarr_int_...";
             var lastSync = await _zarrIntegration.GetLastSyncAsync();
             var warehouse = await _zarrIntegration.GetWarehouseNameAsync();
+            var currency = await _zarrIntegration.GetBaseCurrencyNameAsync();
+            var salesWriteEnabled = await _zarrIntegration.GetSalesWriteEnabledAsync();
+            var salesWriteLabel = salesWriteEnabled
+                ? "ثبت فروش در زر: مجاز"
+                : "ثبت فروش در زر: غیرفعال (مجوز sales.write لازم است)";
             var snapshot = await _db.GetZarrSnapshotAsync();
+            var queuedSales = await _db.GetPendingZarrSalesAsync();
+            var attentionSales = queuedSales.Count(x => x.Status == "NeedsAttention");
+            var latestSalesError = queuedSales
+                .FirstOrDefault(x => x.Status == "NeedsAttention" && !string.IsNullOrWhiteSpace(x.LastError))
+                ?.LastError;
 
             _zarrSnapshotSummary.Text = snapshot.Count == 0
-                ? "هنوز snapshot از زر دریافت نشده است."
+                ? "هنوز snapshot از زر دریافت نشده است. | " + salesWriteLabel
                 : "انبار: " + (warehouse ?? "نامشخص") +
                   " | کالاهای همگام‌شده: " +
                   snapshot.Count.ToString(CultureInfo.InvariantCulture) +
+                  " | ارز پایه: " + (currency ?? "نامشخص") +
+                  " | " + salesWriteLabel +
+                  " | فروش‌های ارسال‌نشده: " +
+                  queuedSales.Count.ToString(CultureInfo.InvariantCulture) +
+                  " | نیازمند بررسی: " +
+                  attentionSales.ToString(CultureInfo.InvariantCulture) +
+                  (string.IsNullOrWhiteSpace(latestSalesError) ? string.Empty : " | خطا: " + latestSalesError) +
                   " | آخرین همگام‌سازی: " + (lastSync ?? "نامشخص");
+            await LoadZarrProductMappingsAsync();
             if (string.IsNullOrWhiteSpace(_zarrIntegrationStatus.Text))
             {
                 _zarrIntegrationStatus.Text = hasToken
