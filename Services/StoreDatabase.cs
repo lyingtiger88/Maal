@@ -873,6 +873,31 @@ public sealed class StoreDatabase
         await InitializeAsync();
         return await _db.Table<CustomerLedgerEntry>().Where(x=>x.CustomerId==customerId).ToListAsync();
     }
+
+    public async Task<List<CustomerLedgerEntry>> GetAllCustomerLedgerEntriesAsync()
+    {
+        await InitializeAsync();
+        return await _db.Table<CustomerLedgerEntry>()
+            .OrderByDescending(x => x.CreatedUtc)
+            .ToListAsync();
+    }
+
+    public async Task<List<Sale>> GetCustomerSalesAsync(int customerId)
+    {
+        await InitializeAsync();
+        return await _db.Table<Sale>()
+            .Where(x => x.CustomerId == customerId)
+            .OrderByDescending(x => x.SoldAtUtc)
+            .ToListAsync();
+    }
+
+    public async Task<List<SaleItem>> GetCustomerSaleItemsAsync(int customerId)
+    {
+        await InitializeAsync();
+        return await _db.QueryAsync<SaleItem>(
+            "SELECT SaleItems.* FROM SaleItems INNER JOIN Sales ON Sales.Id = SaleItems.SaleId WHERE Sales.CustomerId = ? ORDER BY Sales.SoldAtUtc DESC",
+            customerId);
+    }
     public async Task AddCustomerLedgerEntryAsync(int customerId, decimal amount, string description)
     {
         await EnsureWriteAllowedAsync();
@@ -914,8 +939,7 @@ public sealed class StoreDatabase
 
         var products = await _db.Table<Product>().ToListAsync();
         var existing = await _db.Table<ZarrProductMapping>().ToListAsync();
-        var mappedExternalIds = existing
-            .Select(x => x.ExternalProductId)
+        var mappedExternalIds = existing.Select(x => x.ExternalProductId)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var usedLocalIds = existing.Select(x => x.LocalProductId).ToHashSet();
         var additions = new List<ZarrProductMapping>();
@@ -974,23 +998,17 @@ public sealed class StoreDatabase
             .ToListAsync();
     }
 
-    public async Task SetZarrSaleOutboxScopeAsync(
-        int saleId,
-        string companyId,
-        string warehouseId)
+    public async Task SetZarrSaleOutboxScopeAsync(int saleId, string companyId, string warehouseId)
     {
         await EnsureWriteAllowedAsync();
         await InitializeAsync();
-
         var row = await _db.FindAsync<ZarrSaleOutbox>(saleId);
         if (row is null)
             throw new InvalidOperationException("ردیف صف ارسال فروش پیدا نشد.");
-
         if (string.IsNullOrWhiteSpace(row.CompanyId))
             row.CompanyId = companyId;
         if (string.IsNullOrWhiteSpace(row.WarehouseId))
             row.WarehouseId = warehouseId;
-
         await _db.UpdateAsync(row);
     }
 
@@ -1003,26 +1021,21 @@ public sealed class StoreDatabase
     {
         await EnsureWriteAllowedAsync();
         await InitializeAsync();
-
         var row = await _db.FindAsync<ZarrSaleOutbox>(saleId);
         if (row is null)
             throw new InvalidOperationException("ردیف صف ارسال فروش پیدا نشد.");
-
         row.Status = status;
         row.AttemptCount++;
         row.LastAttemptUtc = DateTime.UtcNow;
         row.LastError = error ?? string.Empty;
-
         if (!string.IsNullOrWhiteSpace(invoiceId))
             row.ZarrInvoiceId = invoiceId;
         if (!string.IsNullOrWhiteSpace(invoiceNumber))
             row.ZarrInvoiceNumber = invoiceNumber;
         if (status == "Synced")
             row.SyncedUtc = DateTime.UtcNow;
-
         await _db.UpdateAsync(row);
     }
-
 
     public async Task<List<Sale>> GetRecentSalesAsync(int count = 10)
     {
