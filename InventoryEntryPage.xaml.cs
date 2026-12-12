@@ -52,8 +52,8 @@ public partial class InventoryEntryPage : ContentPage
         }
         else
         {
-            FormGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1.05, GridUnitType.Star)));
             FormGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1.75, GridUnitType.Star)));
+            FormGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1.05, GridUnitType.Star)));
             for (var row = 0; row < 3; row++)
                 FormGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
 
