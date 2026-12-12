@@ -98,9 +98,9 @@
                                             CommandParameter="{Binding .}" HeightRequest="30"
                                             MinimumHeightRequest="30" Padding="0" CornerRadius="10"
                                             FontSize="16" BackgroundColor="#F5F1EC" TextColor="#6F6257" />
-                                    <Label Grid.Column="1" Text="تعداد" FontSize="10"
-                                           TextColor="#9A8D82" HorizontalTextAlignment="Center"
-                                           VerticalTextAlignment="Center" />
+                                    <Label Grid.Column="1" Text="{Binding CartQuantity}" FontSize="12"
+                                           FontAttributes="Bold" TextColor="#292522"
+                                           HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                                     <Button Grid.Column="2" Text="+" Clicked="OnQuickAddClicked"
                                             CommandParameter="{Binding .}" HeightRequest="30"
                                             MinimumHeightRequest="30" Padding="0" CornerRadius="10"

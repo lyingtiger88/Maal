@@ -1,10 +1,9 @@
 using AdvancedShoppingApp.Services;
-using Microsoft.Maui.Controls.Shapes;
 
 namespace AdvancedShoppingApp;
 
-/// <summary>Mobile-first navigation with a persistent five-item bottom bar.</summary>
-public sealed class AppTabsPage : ContentPage
+/// <summary>Android bottom-tab navigation with an independent navigation stack per section.</summary>
+public sealed class AppTabsPage : Shell
 {
     private readonly StoreDatabase _database;
     private readonly MainPage _sales;
@@ -12,10 +11,10 @@ public sealed class AppTabsPage : ContentPage
     private readonly CustomersPage _customers;
     private readonly InvoicesPage _invoices;
     private readonly SettingsPage _settings;
+    private readonly NavigationPage _settingsNavigation;
 
-    private readonly Grid _contentHost = new();
-    private readonly Dictionary<string, NavigationPage> _tabs = new();
-    private readonly Dictionary<string, (Border Border, Label Icon, Label Caption)> _navItems = new();
+    private readonly TabBar _tabBar = new();
+    private readonly Dictionary<string, Tab> _tabs = new();
 
     public AppTabsPage(StoreDatabase database, MainPage sales)
     {
@@ -30,31 +29,22 @@ public sealed class AppTabsPage : ContentPage
         FlowDirection = FlowDirection.RightToLeft;
         BackgroundColor = Color.FromArgb("#F7F5F2");
 
-        AddTab("home", _sales);
-        AddTab("sales", _salesHistory);
-        AddTab("customers", _customers);
-        AddTab("invoices", _invoices);
-        AddTab("settings", _settings);
+        Shell.SetTabBarBackgroundColor(this, Colors.White);
+        Shell.SetTabBarForegroundColor(this, Color.FromArgb("#E97800"));
+        Shell.SetTabBarTitleColor(this, Color.FromArgb("#D96B00"));
+        Shell.SetTabBarUnselectedColor(this, Color.FromArgb("#9A8D82"));
 
-        var bottomNavigation = BuildBottomNavigation();
-        var root = new Grid
-        {
-            RowDefinitions =
-            {
-                new RowDefinition(GridLength.Star),
-                new RowDefinition(GridLength.Auto)
-            },
-            RowSpacing = 0,
-            BackgroundColor = Color.FromArgb("#F7F5F2"),
-            Children = { _contentHost, bottomNavigation }
-        };
-        Grid.SetRow(bottomNavigation, 1);
-        Content = root;
+        AddTab("home", "خانه", "⌂", _sales);
+        AddTab("sales", "لیست فروش", "▧", _salesHistory);
+        AddTab("customers", "مشتریان", "♙", _customers);
+        AddTab("invoices", "فاکتورها", "▤", _invoices);
+        _settingsNavigation = AddTab("settings", "تنظیمات", "⚙", _settings);
 
+        Items.Add(_tabBar);
         SelectTab("home", refresh: false);
     }
 
-    private void AddTab(string key, Page page)
+    private NavigationPage AddTab(string key, string title, string glyph, Page page)
     {
         NavigationPage.SetHasNavigationBar(page, false);
         var navigation = new NavigationPage(page)
@@ -62,109 +52,39 @@ public sealed class AppTabsPage : ContentPage
             BarBackgroundColor = Colors.White,
             BarTextColor = Color.FromArgb("#292522")
         };
-        navigation.IsVisible = key == "home";
-        _tabs.Add(key, navigation);
-        _contentHost.Children.Add(navigation);
-    }
 
-    private View BuildBottomNavigation()
-    {
-        var bar = new Grid
+        var tab = new Tab
         {
-            FlowDirection = FlowDirection.LeftToRight,
-            ColumnDefinitions =
+            Title = title,
+            Icon = new FontImageSource
             {
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Star)
-            },
-            ColumnSpacing = 2,
-            Padding = new Thickness(7, 6, 7, 7),
-            BackgroundColor = Colors.White
+                Glyph = glyph,
+                FontFamily = "sans-serif",
+                Size = 22,
+                Color = Color.FromArgb("#E97800")
+            }
         };
+        var shellContent = new ShellContent
+        {
+            Route = key + "-page",
+            Content = navigation
+        };
+        Shell.SetNavBarIsVisible(shellContent, false);
+        tab.Items.Add(shellContent);
 
-        // Home is placed at the right edge for the Persian RTL layout.
-        AddNavItem(bar, "settings", "⚙", "تنظیمات", 0);
-        AddNavItem(bar, "invoices", "▤", "فاکتورها", 1);
-        AddNavItem(bar, "customers", "♙", "مشتریان", 2);
-        AddNavItem(bar, "sales", "▧", "لیست فروش", 3);
-        AddNavItem(bar, "home", "⌂", "خانه", 4);
-
-        return new Border
-        {
-            Background = new SolidColorBrush(Colors.White),
-            Stroke = new SolidColorBrush(Color.FromArgb("#EDE4DB")),
-            StrokeThickness = 1,
-            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(17, 17, 0, 0) },
-            Padding = 0,
-            Content = bar
-        };
-    }
-
-    private void AddNavItem(Grid bar, string key, string glyph, string caption, int column)
-    {
-        var icon = new Label
-        {
-            Text = glyph,
-            FontSize = 19,
-            TextColor = Color.FromArgb("#9A8D82"),
-            HorizontalTextAlignment = TextAlignment.Center,
-            VerticalTextAlignment = TextAlignment.Center
-        };
-        var text = new Label
-        {
-            Text = caption,
-            FontSize = 9,
-            TextColor = Color.FromArgb("#8B8178"),
-            HorizontalTextAlignment = TextAlignment.Center,
-            VerticalTextAlignment = TextAlignment.Center
-        };
-        var content = new VerticalStackLayout
-        {
-            Spacing = 1,
-            HorizontalOptions = LayoutOptions.Fill,
-            VerticalOptions = LayoutOptions.Center,
-            Children = { icon, text }
-        };
-        var border = new Border
-        {
-            HeightRequest = 52,
-            Padding = new Thickness(2, 4),
-            Background = new SolidColorBrush(Colors.Transparent),
-            Stroke = new SolidColorBrush(Colors.Transparent),
-            StrokeThickness = 0,
-            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(13) },
-            Content = content
-        };
-        var tap = new TapGestureRecognizer();
-        tap.Tapped += (_, _) => SelectTab(key);
-        border.GestureRecognizers.Add(tap);
-
-        _navItems[key] = (border, icon, text);
-        bar.Children.Add(border);
-        Grid.SetColumn(border, column);
+        _tabs.Add(key, tab);
+        _tabBar.Items.Add(tab);
+        return navigation;
     }
 
     public void SelectTab(string key) => SelectTab(key, refresh: true);
 
     private void SelectTab(string key, bool refresh)
     {
-        if (!_tabs.ContainsKey(key)) return;
+        if (!_tabs.TryGetValue(key, out var tab)) return;
 
-        foreach (var pair in _tabs)
-            pair.Value.IsVisible = pair.Key == key;
-
-        foreach (var pair in _navItems)
-        {
-            var selected = pair.Key == key;
-            pair.Value.Border.Background = new SolidColorBrush(
-                selected ? Color.FromArgb("#FFF0E1") : Colors.Transparent);
-            pair.Value.Icon.TextColor = Color.FromArgb(selected ? "#E97800" : "#9A8D82");
-            pair.Value.Caption.TextColor = Color.FromArgb(selected ? "#D96B00" : "#8B8178");
-            pair.Value.Caption.FontAttributes = selected ? FontAttributes.Bold : FontAttributes.None;
-        }
+        CurrentItem = _tabBar;
+        _tabBar.CurrentItem = tab;
 
         if (refresh)
             _ = RefreshTabAsync(key);
@@ -199,6 +119,6 @@ public sealed class AppTabsPage : ContentPage
     public async Task OpenInventoryAsync()
     {
         SelectTab("settings");
-        await _tabs["settings"].PushAsync(new InventoryEntryPage(_database));
+        await _settingsNavigation.PushAsync(new InventoryEntryPage(_database));
     }
 }
