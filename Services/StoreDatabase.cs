@@ -9,6 +9,7 @@ namespace AdvancedShoppingApp.Services;
 public sealed class StoreDatabase
 {
     private const string ZarrIntegrationEnabledKey = "integration.zarr.enabled";
+    private const string ZarrSalesWriteEnabledKey = "integration.zarr.salesWriteEnabled";
     private readonly SemaphoreSlim _zarrMappingLock = new(1, 1);
     private SQLiteAsyncConnection _db;
     private readonly string _dbPath;
@@ -780,7 +781,8 @@ public sealed class StoreDatabase
                 conn.Insert(item);
             }
 
-            if (conn.Find<AppSetting>(ZarrIntegrationEnabledKey)?.Value == "true")
+            if (conn.Find<AppSetting>(ZarrIntegrationEnabledKey)?.Value == "true" &&
+                conn.Find<AppSetting>(ZarrSalesWriteEnabledKey)?.Value == "true")
             {
                 var linkedSnapshot = conn.Table<ZarrProductSnapshot>().FirstOrDefault();
                 conn.Insert(new ZarrSaleOutbox
