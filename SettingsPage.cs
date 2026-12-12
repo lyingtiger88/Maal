@@ -476,7 +476,7 @@ public sealed class SettingsPage : ContentPage
                 SectionTitle("اتصال به زر | انبار مادر", "⇄"),
                 new Label
                 {
-                    Text = "کاتالوگ کالا و موجودی انبار انتخاب‌شده در زر را به‌صورت snapshot خواندنی دریافت کنید.",
+                    Text = "کاتالوگ و موجودی انبار منتخب را دریافت کنید و در صورت داشتن مجوز sales.write، فروش‌های مجاز صندوق را به زر ارسال کنید.",
                     FontSize = 11,
                     TextColor = Color.FromArgb("#64748B")
                 },
