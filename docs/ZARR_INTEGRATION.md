@@ -69,6 +69,7 @@ Implemented:
 - read-only catalog and selected-warehouse snapshot pull;
 - local SQLite snapshot cache;
 - exact unique SKU/barcode auto-mapping;
+- manual mapping controls for catalog products that could not be matched automatically;
 - durable local sales outbox created atomically with the local sale;
 - immediate best-effort sale posting and periodic retry while MAAL is running;
 - idempotent Zarr invoice creation/posting with payload-hash verification;
@@ -77,7 +78,7 @@ Implemented:
 
 Follow-up:
 
-- manual product mapping UI and remote-catalog cashier workflow;
+- bulk mapping, safe reassignment of existing mappings and remote-catalog cashier workflow;
 - customer/detail-account mapping for credit sales;
 - returns, refunds, and stock adjustments write-back;
 - offline stock reservation and multi-device conflict reconciliation;
