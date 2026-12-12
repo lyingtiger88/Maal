@@ -30,7 +30,7 @@ This snapshot is separate from MAAL's local POS product and stock tables. It doe
 
 ## Sale write-back
 
-When a Zarr connection is saved, MAAL records each subsequent completed sale in the local `ZarrSaleOutbox` table in the same SQLite transaction as the sale. Each outbox row has a stable external sale ID. MAAL tries to send it immediately after checkout and retries during its 15-minute synchronization cycle while the app is running.
+After the first successful snapshot confirms that the token has the separate `sales.write` permission, MAAL records each subsequent completed sale in the local `ZarrSaleOutbox` table in the same SQLite transaction as the sale. A read-only catalog/inventory connection does not create sales outbox rows. Each queued row has a stable external sale ID. MAAL tries to send it immediately after checkout and retries during its 15-minute synchronization cycle while the app is running.
 
 For a sale to post:
 
@@ -73,6 +73,7 @@ Implemented:
 - durable local sales outbox created atomically with the local sale;
 - immediate best-effort sale posting and periodic retry while MAAL is running;
 - idempotent Zarr invoice creation/posting with payload-hash verification;
+- explicit sales.write capability returned by Zarr snapshot and enforced before MAAL queues local sales;
 - POS settlement account configuration in Zarr;
 - connection, base-currency, last-sync and pending-sale status in Settings.
 
