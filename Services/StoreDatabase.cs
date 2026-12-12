@@ -776,10 +776,13 @@ public sealed class StoreDatabase
 
             if (conn.Find<AppSetting>(ZarrIntegrationEnabledKey)?.Value == "true")
             {
+                var linkedSnapshot = conn.Table<ZarrProductSnapshot>().FirstOrDefault();
                 conn.Insert(new ZarrSaleOutbox
                 {
                     SaleId = sale.Id,
                     ExternalSaleId = Guid.NewGuid().ToString("N"),
+                    CompanyId = linkedSnapshot?.CompanyId ?? string.Empty,
+                    WarehouseId = linkedSnapshot?.WarehouseId ?? string.Empty,
                     Status = "Pending",
                     CreatedUtc = DateTime.UtcNow
                 });
@@ -964,6 +967,26 @@ public sealed class StoreDatabase
             .OrderBy(x => x.CreatedUtc)
             .Take(Math.Clamp(count, 1, 250))
             .ToListAsync();
+    }
+
+    public async Task SetZarrSaleOutboxScopeAsync(
+        int saleId,
+        string companyId,
+        string warehouseId)
+    {
+        await EnsureWriteAllowedAsync();
+        await InitializeAsync();
+
+        var row = await _db.FindAsync<ZarrSaleOutbox>(saleId);
+        if (row is null)
+            throw new InvalidOperationException("ردیف صف ارسال فروش پیدا نشد.");
+
+        if (string.IsNullOrWhiteSpace(row.CompanyId))
+            row.CompanyId = companyId;
+        if (string.IsNullOrWhiteSpace(row.WarehouseId))
+            row.WarehouseId = warehouseId;
+
+        await _db.UpdateAsync(row);
     }
 
     public async Task UpdateZarrSaleOutboxAsync(
