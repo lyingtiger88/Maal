@@ -42,7 +42,7 @@ For a sale to post:
 
 Zarr creates and posts the sales invoice through its own domain service. Posting generates stock issues and the accounting journal. POS settlement uses the POS account configured in Zarr Sales/Inventory Settings; legacy companies initially use the cash account until a separate POS clearing account is selected.
 
-The external reference is unique per company and connection. Zarr also stores a hash of the sale payload: an identical retry returns the original invoice, while reuse of the same ID with different sale data is rejected.
+The external reference is unique per company and linked warehouse, so token rotation does not cause a second posting for the same sale. Zarr also stores a hash of the sale payload: an identical retry returns the original invoice, while reuse of the same ID with different sale data is rejected.
 
 Sales that cannot be mapped, whose currency differs, or that are rejected by Zarr remain in the local outbox with a visible Needs Attention status. They are not silently discarded. Credit sales are kept local until customer/detail-account mapping is implemented. Returns and stock adjustments are not yet sent to Zarr.
 
