@@ -12,6 +12,7 @@ public partial class MainPage : ContentPage
     private bool _loadingSalesCategories;
     private string _selectedCategory = "همه دسته‌ها";
     private List<string> _salesCategoryNames = new();
+    private List<Product> _visibleProducts = new();
 
     public MainPage(StoreDatabase database)
     {
@@ -109,7 +110,10 @@ public partial class MainPage : ContentPage
             if (_selectedCategory is not "همه دسته‌ها")
                 products = products.Where(p => p.Category == _selectedCategory).ToList();
 
-            ProductsView.ItemsSource = products;
+            _visibleProducts = products;
+            foreach (var product in _visibleProducts)
+                product.CartQuantity = _cart.FirstOrDefault(x => x.ProductId == product.Id)?.Quantity ?? 0;
+            ProductsView.ItemsSource = _visibleProducts;
             CountLabel.Text = $"{ToPersianDigits(products.Count.ToString(CultureInfo.InvariantCulture))} کالا";
         }
         catch (Exception ex)
@@ -253,6 +257,8 @@ public partial class MainPage : ContentPage
         CartView.ItemsSource = _cart.ToList();
         CartTotalLabel.Text = $"{ToPersianDigits(_cart.Sum(x => x.Quantity).ToString())} قلم";
         CartAmountLabel.Text = Money.Format(_cart.Sum(x => x.Total));
+        foreach (var product in _visibleProducts)
+            product.CartQuantity = _cart.FirstOrDefault(x => x.ProductId == product.Id)?.Quantity ?? 0;
     }
 
     private async void OnQuickAddClicked(object sender, EventArgs e)
@@ -630,7 +636,8 @@ public partial class MainPage : ContentPage
         }
         if(current is null)_cart.Add(new CartLine
         {
-            ProductId=product.Id,Name=product.Name,Quantity=quantity,UnitPrice=product.SellingPrice
+            ProductId=product.Id,Name=product.Name,Quantity=quantity,UnitPrice=product.SellingPrice,
+            ImageFileName=product.ImageFileName
         });
         else current.Quantity+=quantity;
         UpdateCart();

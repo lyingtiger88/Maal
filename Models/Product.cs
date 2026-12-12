@@ -1,10 +1,27 @@
 using SQLite;
+using System.ComponentModel;
 
 namespace AdvancedShoppingApp.Models;
 
 [Table("Products")]
-public class Product
+public class Product : INotifyPropertyChanged
 {
+    private int _cartQuantity;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    [Ignore]
+    public int CartQuantity
+    {
+        get => _cartQuantity;
+        set
+        {
+            if (_cartQuantity == value) return;
+            _cartQuantity = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CartQuantity)));
+        }
+    }
+
     [PrimaryKey, AutoIncrement]
     public int Id { get; set; }
 
