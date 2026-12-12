@@ -44,7 +44,7 @@ Zarr creates and posts the sales invoice through its own domain service. Posting
 
 The external reference is unique per company and linked warehouse, so token rotation does not cause a second posting for the same sale. Zarr also stores a hash of the sale payload: an identical retry returns the original invoice, while reuse of the same ID with different sale data is rejected.
 
-Sales that cannot be mapped, whose currency differs, or that are rejected by Zarr remain in the local outbox with a visible Needs Attention status. They are not silently discarded. Credit sales are kept local until customer/detail-account mapping is implemented. Returns and stock adjustments are not yet sent to Zarr.
+Only product-based cart checkout sales are eligible for write-back. Manual customer invoices and standalone customer-ledger payments remain local because they do not carry a complete mapped product-line payload. Sales that cannot be mapped, whose currency differs, or that are rejected by Zarr remain in the local outbox with a visible Needs Attention status. They are not silently discarded. Credit sales are kept local until customer/detail-account mapping is implemented. Returns and stock adjustments are not yet sent to Zarr.
 
 ## Data ownership
 
