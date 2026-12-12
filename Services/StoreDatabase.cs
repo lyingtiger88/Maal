@@ -932,6 +932,13 @@ public sealed class StoreDatabase
         return await _db.Table<ZarrProductMapping>().ToListAsync();
     }
 
+    public async Task ClearZarrProductMappingsAsync()
+    {
+        await EnsureWriteAllowedAsync();
+        await InitializeAsync();
+        await _db.DeleteAllAsync<ZarrProductMapping>();
+    }
+
     public async Task<int> AutoMapZarrProductsAsync(IReadOnlyList<ZarrProductSnapshot> snapshots)
     {
         await EnsureWriteAllowedAsync();
