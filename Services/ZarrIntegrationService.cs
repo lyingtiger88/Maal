@@ -40,6 +40,12 @@ public sealed class ZarrIntegrationService
     public Task<string?> GetWarehouseNameAsync()
         => _database.GetSettingAsync(WarehouseNameKey);
 
+    public Task<string?> GetBaseCurrencyCodeAsync()
+        => _database.GetSettingAsync(BaseCurrencyCodeKey);
+
+    public Task<string?> GetBaseCurrencyNameAsync()
+        => _database.GetSettingAsync(BaseCurrencyNameKey);
+
     public async Task<bool> HasSavedTokenAsync()
         => !string.IsNullOrWhiteSpace(await SecureStorage.Default.GetAsync(TokenKey));
 
