@@ -17,6 +17,8 @@ public sealed class ZarrIntegrationService
     private const string BaseCurrencyCodeKey = "integration.zarr.baseCurrencyCode";
     private const string BaseCurrencyNameKey = "integration.zarr.baseCurrencyName";
     private const string BaseCurrencySymbolKey = "integration.zarr.baseCurrencySymbol";
+    private const string LastCompanyIdKey = "integration.zarr.companyId";
+    private const string LastWarehouseIdKey = "integration.zarr.warehouseId";
 
     private readonly StoreDatabase _database;
     private readonly HttpClient _httpClient = new() { Timeout = TimeSpan.FromSeconds(20) };
@@ -97,9 +99,13 @@ public sealed class ZarrIntegrationService
             var currencyCode = await _database.GetSettingAsync(BaseCurrencyCodeKey) ?? string.Empty;
             var currencyName = await _database.GetSettingAsync(BaseCurrencyNameKey) ?? string.Empty;
             var currencySymbol = await _database.GetSettingAsync(BaseCurrencySymbolKey);
+            var companyId = await _database.GetSettingAsync(LastCompanyIdKey) ?? string.Empty;
+            var warehouseId = await _database.GetSettingAsync(LastWarehouseIdKey) ?? string.Empty;
             await SyncPendingSalesAsync(
                 apiBaseUrl,
                 token,
+                companyId,
+                warehouseId,
                 currencyCode,
                 currencyName,
                 currencySymbol);
@@ -178,10 +184,14 @@ public sealed class ZarrIntegrationService
         await _database.SetSettingAsync(BaseCurrencyCodeKey, snapshot.BaseCurrencyCode ?? string.Empty);
         await _database.SetSettingAsync(BaseCurrencyNameKey, snapshot.BaseCurrencyName ?? string.Empty);
         await _database.SetSettingAsync(BaseCurrencySymbolKey, snapshot.BaseCurrencySymbol ?? string.Empty);
+        await _database.SetSettingAsync(LastCompanyIdKey, snapshot.CompanyId.ToString());
+        await _database.SetSettingAsync(LastWarehouseIdKey, snapshot.WarehouseId?.ToString() ?? string.Empty);
 
         var salesSync = await SyncPendingSalesAsync(
             apiBaseUrl,
             token,
+            snapshot.CompanyId.ToString(),
+            snapshot.WarehouseId?.ToString() ?? string.Empty,
             snapshot.BaseCurrencyCode ?? string.Empty,
             snapshot.BaseCurrencyName ?? string.Empty,
             snapshot.BaseCurrencySymbol ?? string.Empty);
@@ -208,12 +218,16 @@ public sealed class ZarrIntegrationService
         await _database.SetSettingAsync(BaseCurrencyCodeKey, string.Empty);
         await _database.SetSettingAsync(BaseCurrencyNameKey, string.Empty);
         await _database.SetSettingAsync(BaseCurrencySymbolKey, string.Empty);
+        await _database.SetSettingAsync(LastCompanyIdKey, string.Empty);
+        await _database.SetSettingAsync(LastWarehouseIdKey, string.Empty);
         await _database.ClearZarrSnapshotAsync();
     }
 
     private async Task<ZarrSalesSyncResult> SyncPendingSalesAsync(
         string apiBaseUrl,
         string token,
+        string companyId,
+        string warehouseId,
         string baseCurrencyCode,
         string baseCurrencyName,
         string? baseCurrencySymbol)
@@ -236,6 +250,35 @@ public sealed class ZarrIntegrationService
 
         foreach (var outbox in pending)
         {
+            if (string.IsNullOrWhiteSpace(warehouseId))
+            {
+                await _database.UpdateZarrSaleOutboxAsync(
+                    outbox.SaleId,
+                    "NeedsAttention",
+                    "اتصال مال به انبار مشخصی متصل نیست؛ فروش به زر ارسال نشد.");
+                needsAttentionCount++;
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(outbox.CompanyId) ||
+                string.IsNullOrWhiteSpace(outbox.WarehouseId))
+            {
+                await _database.SetZarrSaleOutboxScopeAsync(
+                    outbox.SaleId,
+                    companyId,
+                    warehouseId);
+            }
+            else if (!string.Equals(outbox.CompanyId, companyId, StringComparison.OrdinalIgnoreCase) ||
+                     !string.Equals(outbox.WarehouseId, warehouseId, StringComparison.OrdinalIgnoreCase))
+            {
+                await _database.UpdateZarrSaleOutboxAsync(
+                    outbox.SaleId,
+                    "NeedsAttention",
+                    "شرکت یا انبار اتصال زر نسبت به زمان ثبت فروش تغییر کرده است؛ برای جلوگیری از ارسال به انبار اشتباه، این فروش متوقف شد.");
+                needsAttentionCount++;
+                continue;
+            }
+
             var sale = await _database.GetSaleAsync(outbox.SaleId);
             if (sale is null)
             {
