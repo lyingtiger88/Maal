@@ -82,6 +82,18 @@ public sealed class ZarrIntegrationService
         }
 
         await _database.SetSettingAsync(ApiUrlKey, normalizedUrl);
+
+        // A newly saved token may point at a different company or warehouse.
+        // Invalidate the previous snapshot before allowing any sale write-back.
+        await _database.SetSettingAsync(LastSyncKey, string.Empty);
+        await _database.SetSettingAsync(WarehouseNameKey, string.Empty);
+        await _database.SetSettingAsync(BaseCurrencyCodeKey, string.Empty);
+        await _database.SetSettingAsync(BaseCurrencyNameKey, string.Empty);
+        await _database.SetSettingAsync(BaseCurrencySymbolKey, string.Empty);
+        await _database.SetSettingAsync(LastCompanyIdKey, string.Empty);
+        await _database.SetSettingAsync(LastWarehouseIdKey, string.Empty);
+        await _database.ClearZarrSnapshotAsync();
+        await _database.ClearZarrProductMappingsAsync();
         await _database.SetSettingAsync(IntegrationEnabledKey, "true");
     }
 
