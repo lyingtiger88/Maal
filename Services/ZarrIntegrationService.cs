@@ -19,7 +19,7 @@ public sealed class ZarrIntegrationService
     private const string BaseCurrencySymbolKey = "integration.zarr.baseCurrencySymbol";
 
     private readonly StoreDatabase _database;
-    private readonly HttpClient _httpClient = new();
+    private readonly HttpClient _httpClient = new() { Timeout = TimeSpan.FromSeconds(20) };
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -81,6 +81,34 @@ public sealed class ZarrIntegrationService
 
         await _database.SetSettingAsync(ApiUrlKey, normalizedUrl);
         await _database.SetSettingAsync(IntegrationEnabledKey, "true");
+    }
+
+    public async Task TrySyncPendingSalesOnlyAsync()
+    {
+        try
+        {
+            var apiBaseUrl = (await _database.GetSettingAsync(ApiUrlKey))
+                ?.Trim()
+                .TrimEnd('/');
+            var token = await SecureStorage.Default.GetAsync(TokenKey);
+            if (string.IsNullOrWhiteSpace(apiBaseUrl) || string.IsNullOrWhiteSpace(token))
+                return;
+
+            var currencyCode = await _database.GetSettingAsync(BaseCurrencyCodeKey) ?? string.Empty;
+            var currencyName = await _database.GetSettingAsync(BaseCurrencyNameKey) ?? string.Empty;
+            var currencySymbol = await _database.GetSettingAsync(BaseCurrencySymbolKey);
+            await SyncPendingSalesAsync(
+                apiBaseUrl,
+                token,
+                currencyCode,
+                currencyName,
+                currencySymbol);
+        }
+        catch
+        {
+            // The local sale is already committed. Background synchronization
+            // will retry without interrupting checkout or receipt printing.
+        }
     }
 
     public async Task<ZarrSyncResult> SyncAsync()
