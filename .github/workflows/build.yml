@@ -1,14 +1,6 @@
 name: Build Android APK
 
 on:
-  push:
-    branches: [ feature/store-mvp, feature/maal-sales-writeback ]
-    paths:
-      - '**.cs'
-      - '**.xaml'
-      - '**.csproj'
-      - 'global.json'
-      - '.github/workflows/build.yml'
   workflow_dispatch:
 
 permissions:
