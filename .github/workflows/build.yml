@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   build-android:
-    runs-on: ubuntu-24.04
+    runs-on: windows-2022
     timeout-minutes: 90
     steps:
       - name: Checkout
@@ -52,54 +52,46 @@ jobs:
         run: dotnet publish AdvancedShoppingApp.csproj -f net10.0-android -p:TargetFrameworks=net10.0-android -c Release --no-restore -p:AndroidPackageFormat=apk
 
       - name: Verify and package APK
-        shell: bash
+        shell: pwsh
         run: |
-          set -euo pipefail
-          shopt -s nullglob
-          apks=(bin/Release/net10.0-android/publish/*.apk)
-          if [ "${#apks[@]}" -ne 1 ]; then
-            echo "Expected exactly one APK, found ${#apks[@]}."
-            find bin/Release/net10.0-android -maxdepth 4 -type f -print || true
-            exit 1
-          fi
-          mkdir -p artifacts/MAAL-Android
-          cp "${apks[0]}" artifacts/MAAL-Android/MAAL-Android.apk
-          sha256sum artifacts/MAAL-Android/MAAL-Android.apk > artifacts/MAAL-Android/MAAL-Android.apk.sha256
-          cat > artifacts/MAAL-Android/build-info.txt <<EOF
+          $apkFiles = @(Get-ChildItem -LiteralPath "bin/Release/net10.0-android/publish" -Filter "*.apk" -File -ErrorAction SilentlyContinue)
+          if ($apkFiles.Count -ne 1) {
+            Write-Host "Expected exactly one APK, found $($apkFiles.Count)."
+            Get-ChildItem -LiteralPath "bin/Release/net10.0-android" -File -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+            throw "APK output verification failed."
+          }
+          $packageRoot = "artifacts/MAAL-Android"
+          New-Item -ItemType Directory -Force -Path $packageRoot | Out-Null
+          Copy-Item -LiteralPath $apkFiles[0].FullName -Destination "$packageRoot/MAAL-Android.apk" -Force
+          $hash = (Get-FileHash -LiteralPath "$packageRoot/MAAL-Android.apk" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  MAAL-Android.apk" | Set-Content -LiteralPath "$packageRoot/MAAL-Android.apk.sha256" -Encoding ascii
+          @"
           Product: MAAL
-          Build: ${GITHUB_RUN_NUMBER}
-          Attempt: ${GITHUB_RUN_ATTEMPT}
-          Commit: ${GITHUB_SHA}
-          Built at UTC: $(date -u +%Y-%m-%dT%H:%M:%SZ)
-          EOF
-          (cd artifacts && zip -qr MAAL-Android-Bundle.zip MAAL-Android)
-          test -s artifacts/MAAL-Android/MAAL-Android.apk
-          test -s artifacts/MAAL-Android-Bundle.zip
+          Build: $env:GITHUB_RUN_NUMBER
+          Attempt: $env:GITHUB_RUN_ATTEMPT
+          Commit: $env:GITHUB_SHA
+          Built at UTC: $((Get-Date).ToUniversalTime().ToString("o"))
+          "@ | Set-Content -LiteralPath "$packageRoot/build-info.txt" -Encoding utf8
+          Compress-Archive -Path "$packageRoot/*" -DestinationPath "artifacts/MAAL-Android-Bundle.zip" -Force
+          if (-not (Test-Path "artifacts/MAAL-Android-Bundle.zip")) { throw "Android bundle ZIP was not created." }
 
       - name: Publish APK as GitHub Release assets
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
+        shell: pwsh
         run: |
-          set -euo pipefail
-          tag="maal-android-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" \
-            "artifacts/MAAL-Android/MAAL-Android.apk#MAAL Android APK" \
-            "artifacts/MAAL-Android-Bundle.zip#MAAL Android Bundle ZIP" \
-            "artifacts/MAAL-Android/MAAL-Android.apk.sha256#SHA256 checksum" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --prerelease \
-            --title "MAAL Android build #${GITHUB_RUN_NUMBER}" \
-            --notes "Automated MAAL Android APK build. Commit: ${GITHUB_SHA}. The APK, bundle ZIP and SHA256 checksum are attached below."
+          $tag = "maal-android-$env:GITHUB_RUN_NUMBER-$env:GITHUB_RUN_ATTEMPT"
+          $apk = "artifacts/MAAL-Android/MAAL-Android.apk"
+          $bundle = "artifacts/MAAL-Android-Bundle.zip"
+          $checksum = "artifacts/MAAL-Android/MAAL-Android.apk.sha256"
+          gh release create $tag "$apk#MAAL Android APK" "$bundle#MAAL Android Bundle ZIP" "$checksum#SHA256 checksum" --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title "MAAL Android build #$env:GITHUB_RUN_NUMBER" --notes "Automated MAAL Android APK build. Commit: $env:GITHUB_SHA. The APK, bundle ZIP and SHA256 checksum are attached below."
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Print download links
-        shell: bash
+        shell: pwsh
         run: |
-          tag="maal-android-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
-          url="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag}"
-          {
-            echo "## MAAL Android build #${GITHUB_RUN_NUMBER}"
-            echo "[Download APK and bundle]($url)"
-            echo "Commit: ${GITHUB_SHA}"
-          } >> "$GITHUB_STEP_SUMMARY"
+          $tag = "maal-android-$env:GITHUB_RUN_NUMBER-$env:GITHUB_RUN_ATTEMPT"
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$tag"
+          "## MAAL Android build #$env:GITHUB_RUN_NUMBER" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          "[Download APK and bundle]($url)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "Commit: $env:GITHUB_SHA" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
