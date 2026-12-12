@@ -66,6 +66,9 @@ public sealed class ZarrSaleOutbox
     [Indexed(Unique = true)]
     public string ExternalSaleId { get; set; } = string.Empty;
 
+    public string CompanyId { get; set; } = string.Empty;
+    public string WarehouseId { get; set; } = string.Empty;
+
     [Indexed]
     public string Status { get; set; } = "Pending";
 
