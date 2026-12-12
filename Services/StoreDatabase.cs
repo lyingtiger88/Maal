@@ -775,6 +775,66 @@ public sealed class StoreDatabase
         return sale;
     }
 
+    public async Task<Sale> CreateManualCustomerInvoiceAsync(
+        int customerId,
+        decimal amount,
+        string description,
+        DateTime soldAtUtc,
+        string paymentMethod)
+    {
+        await EnsureWriteAllowedAsync();
+        await InitializeAsync();
+
+        if (amount <= 0) throw new ArgumentOutOfRangeException(nameof(amount), "مبلغ فاکتور باید بیشتر از صفر باشد.");
+        if (paymentMethod is not ("Cash" or "Credit"))
+            throw new ArgumentException("روش تسویه فاکتور نامعتبر است.", nameof(paymentMethod));
+
+        var details = string.IsNullOrWhiteSpace(description) ? "فاکتور دستی مشتری" : description.Trim();
+        var utcDate = soldAtUtc.Kind == DateTimeKind.Utc ? soldAtUtc : soldAtUtc.ToUniversalTime();
+        var sale = new Sale
+        {
+            InvoiceNumber = $"INV-MAN-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..5].ToUpperInvariant()}",
+            SoldAtUtc = utcDate,
+            TotalAmount = amount,
+            TotalCost = 0,
+            CustomerId = customerId,
+            PaymentMethod = paymentMethod,
+            OrderType = "InStore"
+        };
+
+        await _db.RunInTransactionAsync(conn =>
+        {
+            if (conn.Find<Customer>(customerId) is null)
+                throw new InvalidOperationException("مشتری انتخاب‌شده دیگر وجود ندارد.");
+
+            conn.Insert(sale);
+            conn.Insert(new SaleItem
+            {
+                SaleId = sale.Id,
+                ProductId = 0,
+                ProductName = details,
+                Quantity = 1,
+                UnitCostAtSale = 0,
+                UnitPriceAtSale = amount,
+                LineDiscount = 0
+            });
+
+            if (paymentMethod == "Credit")
+            {
+                conn.Insert(new CustomerLedgerEntry
+                {
+                    CustomerId = customerId,
+                    Amount = amount,
+                    Description = "فروش نسیه - " + sale.InvoiceNumber + " - " + details,
+                    SaleId = sale.Id,
+                    CreatedUtc = utcDate
+                });
+            }
+        });
+
+        return sale;
+    }
+
     public async Task<int> AddCustomerToQueueAsync(int customerId)
     {
         await EnsureWriteAllowedAsync();
@@ -876,13 +936,19 @@ public sealed class StoreDatabase
             "SELECT SaleItems.* FROM SaleItems INNER JOIN Sales ON Sales.Id = SaleItems.SaleId WHERE Sales.CustomerId = ? ORDER BY Sales.SoldAtUtc DESC",
             customerId);
     }
-    public async Task AddCustomerLedgerEntryAsync(int customerId, decimal amount, string description)
+    public async Task AddCustomerLedgerEntryAsync(int customerId, decimal amount, string description, DateTime? createdUtc = null)
     {
         await EnsureWriteAllowedAsync();
         await InitializeAsync();
-        if (amount==0) throw new ArgumentException("مبلغ نباید صفر باشد.");
+        if (amount == 0) throw new ArgumentException("مبلغ نباید صفر باشد.");
         if (await _db.FindAsync<Customer>(customerId) is null) throw new InvalidOperationException("مشتری یافت نشد.");
-        await _db.InsertAsync(new CustomerLedgerEntry {CustomerId=customerId,Amount=amount,Description=description.Trim()});
+        await _db.InsertAsync(new CustomerLedgerEntry
+        {
+            CustomerId = customerId,
+            Amount = amount,
+            Description = description.Trim(),
+            CreatedUtc = createdUtc ?? DateTime.UtcNow
+        });
     }
     public async Task<List<(Customer Customer, decimal Balance)>> GetDebtorBalancesAsync()
     {

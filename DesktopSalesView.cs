@@ -842,7 +842,7 @@ public sealed class DesktopSalesView : ContentView
             if (_customers.Count == 0)
             {
                 await _host.DisplayAlert("صف مشتریان", "ابتدا مشتری را در بخش مدیریت مشتریان ثبت کنید.", "باشه");
-                await _navigate(new CustomersPage(_database));
+                await _navigate(new DesktopCustomersPage(_database));
                 return;
             }
 

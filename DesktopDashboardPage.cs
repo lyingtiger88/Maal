@@ -345,7 +345,7 @@ public sealed class DesktopDashboardPage : ContentPage
                     Margin = new Thickness(2, 0, 2, 2)
                 },
                 ProgramMenuButton("مدیریت مشتریان و بدهکاران",
-                    async () => await Navigation.PushAsync(new CustomersPage(_database))),
+                    async () => await Navigation.PushAsync(new DesktopCustomersPage(_database))),
                 ProgramMenuButton("پشتیبان‌گیری و بازیابی",
                     async () => await Navigation.PushAsync(new BackupPage(_database))),
                 ProgramMenuButton("گزارش فروش",
