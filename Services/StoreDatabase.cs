@@ -993,6 +993,18 @@ public sealed class StoreDatabase
                 .Select(x => x.ExternalProductId)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             var usedLocalIds = existing.Select(x => x.LocalProductId).ToHashSet();
+            var uniqueRemoteSkus = snapshots
+                .Where(x => !string.IsNullOrWhiteSpace(x.Sku))
+                .GroupBy(x => x.Sku.Trim(), StringComparer.OrdinalIgnoreCase)
+                .Where(x => x.Count() == 1)
+                .Select(x => x.Key)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var uniqueRemoteBarcodes = snapshots
+                .Where(x => !string.IsNullOrWhiteSpace(x.Barcode))
+                .GroupBy(x => x.Barcode.Trim(), StringComparer.OrdinalIgnoreCase)
+                .Where(x => x.Count() == 1)
+                .Select(x => x.Key)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             var additions = new List<ZarrProductMapping>();
 
             foreach (var remote in snapshots)
@@ -1001,7 +1013,7 @@ public sealed class StoreDatabase
                     continue;
 
                 var sku = remote.Sku?.Trim();
-                var candidates = string.IsNullOrWhiteSpace(sku)
+                var candidates = string.IsNullOrWhiteSpace(sku) || !uniqueRemoteSkus.Contains(sku)
                     ? new List<Product>()
                     : products.Where(x =>
                         !usedLocalIds.Contains(x.Id) &&
@@ -1009,7 +1021,9 @@ public sealed class StoreDatabase
                         string.Equals(x.Sku.Trim(), sku, StringComparison.OrdinalIgnoreCase))
                         .ToList();
 
-                if (candidates.Count == 0 && !string.IsNullOrWhiteSpace(remote.Barcode))
+                if (candidates.Count == 0 &&
+                    !string.IsNullOrWhiteSpace(remote.Barcode) &&
+                    uniqueRemoteBarcodes.Contains(remote.Barcode.Trim()))
                 {
                     candidates = products.Where(x =>
                         !usedLocalIds.Contains(x.Id) &&
