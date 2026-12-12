@@ -229,6 +229,7 @@ public partial class MainPage : ContentPage
         try
         {
             var sale = await _database.CompleteCartAsync(_cart.ToList(), paymentMethod, paymentMethod == "Credit" ? selectedCustomer?.Id : null);
+            _ = new ZarrIntegrationService(_database).TrySyncPendingSalesOnlyAsync();
             _cart.Clear();
             UpdateCart();
             await RefreshProductsAsync();
