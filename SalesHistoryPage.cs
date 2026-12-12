@@ -116,13 +116,4 @@ public sealed class SalesHistoryPage : ContentPage
             await DisplayAlert("لیست فروش", ex.Message, "باشه");
         }
     }
-
-
-} فاکتور اخیر";
-        }
-        catch (Exception ex)
-        {
-            await DisplayAlert("لیست فروش", ex.Message, "باشه");
-        }
-    }
 }

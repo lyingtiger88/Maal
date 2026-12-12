@@ -1,4 +1,5 @@
 using AdvancedShoppingApp.Services;
+using Microsoft.Maui.Controls.Shapes;
 
 namespace AdvancedShoppingApp;
 
