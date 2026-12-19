@@ -97,7 +97,7 @@ public sealed class DesktopDashboardPage : ContentPage
             }
         };
 
-        var programMenuItem = NavItem("منوی برنامه", "\uE71D", () => Task.CompletedTask, pointerAction: ShowProgramMenu);
+        var programMenuItem = NavItem("منوی برنامه", "icon-menu.png", () => Task.CompletedTask, pointerAction: ShowProgramMenu);
         _programMenuAnchor = programMenuItem;
 
         var navigation = new HorizontalStackLayout
@@ -108,11 +108,11 @@ public sealed class DesktopDashboardPage : ContentPage
             HorizontalOptions = LayoutOptions.Center,
             Children =
             {
-                NavItem("داشبورد", "\uE80F", async () => { await _salesView.RefreshAsync(); }, true),
+                NavItem("داشبورد", "icon-home.png", async () => { await _salesView.RefreshAsync(); }, true),
                 programMenuItem,
-                NavItem("تاریخچه", "\uE81C", OpenHistoryAsync),
-                NavItem("محصولات موجود", "\uE719", OpenInventoryAsync),
-                NavItem("تنظیمات برنامه", "\uE713", OpenSettingsAsync)
+                NavItem("تاریخچه", "icon-history.png", OpenHistoryAsync),
+                NavItem("محصولات موجود", "icon-inventory.png", OpenInventoryAsync),
+                NavItem("تنظیمات برنامه", "icon-settings.png", OpenSettingsAsync)
             }
         };
 
@@ -130,7 +130,7 @@ public sealed class DesktopDashboardPage : ContentPage
                 VerticalOptions = LayoutOptions.Center,
                 Children =
                 {
-                    new Label { Text = "\uE7F4", FontFamily = "Segoe MDL2 Assets", FontSize = 21, TextColor = Color.FromArgb("#2457C5"), VerticalTextAlignment = TextAlignment.Center },
+                    new Image { Source = "icon-store.png", WidthRequest = 24, HeightRequest = 24, Aspect = Aspect.AspectFit, VerticalOptions = LayoutOptions.Center },
                     new VerticalStackLayout { Spacing = 1, Children = { _storeName, _storeMeta } }
                 }
             }
@@ -157,7 +157,7 @@ public sealed class DesktopDashboardPage : ContentPage
                         Background = new SolidColorBrush(Color.FromArgb("#E8F0FF")),
                         StrokeThickness = 0,
                         StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(18) },
-                        Content = new Label { Text = "\uE77B", FontFamily = "Segoe MDL2 Assets", FontSize = 17, TextColor = Color.FromArgb("#2457C5"), HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center }
+                        Content = new Image { Source = "icon-user.png", WidthRequest = 20, HeightRequest = 20, Aspect = Aspect.AspectFit, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center }
                     },
                     new VerticalStackLayout { Spacing = 1, Children = { _cashierName, _cashierMeta } }
                 }
@@ -201,15 +201,15 @@ public sealed class DesktopDashboardPage : ContentPage
         };
     }
 
-    private View NavItem(string title, string glyph, Func<Task> action, bool selected = false, Action<Point?>? pointerAction = null)
+    private View NavItem(string title, string iconFile, Func<Task> action, bool selected = false, Action<Point?>? pointerAction = null)
     {
-        var icon = new Label
+        var icon = new Image
         {
-            Text = glyph,
-            FontFamily = "Segoe MDL2 Assets",
-            FontSize = 16,
-            TextColor = selected ? Color.FromArgb("#2457C5") : Color.FromArgb("#64748B"),
-            VerticalTextAlignment = TextAlignment.Center
+            Source = iconFile,
+            WidthRequest = 18,
+            HeightRequest = 18,
+            Aspect = Aspect.AspectFit,
+            VerticalOptions = LayoutOptions.Center
         };
         var caption = new Label
         {
