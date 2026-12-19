@@ -33,17 +33,17 @@ public sealed class AppTabsPage : Shell
         Shell.SetTabBarTitleColor(this, Color.FromArgb("#D96B00"));
         Shell.SetTabBarUnselectedColor(this, Color.FromArgb("#9A8D82"));
 
-        AddTab("home", "خانه", "⌂", _sales);
-        AddTab("sales", "لیست فروش", "▧", _salesHistory);
-        AddTab("customers", "مشتریان", "♙", _customers);
-        AddTab("invoices", "فاکتورها", "▤", _invoices);
-        AddTab("settings", "تنظیمات", "⚙", _settings);
+        AddTab("home", "خانه", "icon-home.png", _sales);
+        AddTab("sales", "لیست فروش", "icon-sales.png", _salesHistory);
+        AddTab("customers", "مشتریان", "icon-customers.png", _customers);
+        AddTab("invoices", "فاکتورها", "icon-invoices.png", _invoices);
+        AddTab("settings", "تنظیمات", "icon-settings.png", _settings);
 
         Items.Add(_tabBar);
         SelectTab("home", refresh: false);
     }
 
-    private void AddTab(string key, string title, string glyph, Page page)
+    private void AddTab(string key, string title, string iconFile, Page page)
     {
         // Shell owns tab navigation. NavigationPage must never be nested in Shell.
         Shell.SetNavBarIsVisible(page, false);
@@ -51,13 +51,7 @@ public sealed class AppTabsPage : Shell
         var tab = new Tab
         {
             Title = title,
-            Icon = new FontImageSource
-            {
-                Glyph = glyph,
-                FontFamily = "sans-serif",
-                Size = 22,
-                Color = Color.FromArgb("#E97800")
-            }
+            Icon = ImageSource.FromFile(iconFile)
         };
         var shellContent = new ShellContent
         {
