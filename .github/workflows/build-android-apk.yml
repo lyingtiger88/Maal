@@ -6,6 +6,8 @@ on:
       - feature/store-mvp
     paths:
       - '**.cs'
+      - 'AppTabsPage.cs'
+      - 'App.xaml.cs'
       - '**.xaml'
       - '**.csproj'
       - 'global.json'
