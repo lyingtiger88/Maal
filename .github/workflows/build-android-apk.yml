@@ -1,0 +1,69 @@
+name: Build MAAL Android APK
+
+on:
+  push:
+    branches:
+      - feature/store-mvp
+    paths:
+      - '**.cs'
+      - '**.xaml'
+      - '**.csproj'
+      - 'global.json'
+      - '.github/workflows/build-android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maal-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install MAUI Android workload
+        run: dotnet workload install maui-android
+
+      - name: Verify SDK
+        run: |
+          dotnet --info
+          dotnet workload list
+
+      - name: Restore Android target
+        run: dotnet restore AdvancedShoppingApp.csproj -p:TargetFrameworks=net10.0-android
+
+      - name: Publish Android APK
+        run: |
+          dotnet publish AdvancedShoppingApp.csproj \
+            -f net10.0-android \
+            -c Release \
+            -p:TargetFrameworks=net10.0-android \
+            -p:AndroidPackageFormats=apk \
+            --no-restore \
+            -o artifacts/android
+
+      - name: Validate APK
+        run: |
+          find artifacts/android -type f -name '*.apk' -print -quit | grep -q . || {
+            echo "No APK was produced."
+            exit 1
+          }
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MAAL-Android-APK
+          path: artifacts/android/*.apk
+          if-no-files-found: error
+          retention-days: 14
