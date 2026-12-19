@@ -2,7 +2,7 @@ using AdvancedShoppingApp.Services;
 
 namespace AdvancedShoppingApp;
 
-/// <summary>Android bottom-tab navigation with an independent navigation stack per section.</summary>
+/// <summary>Android bottom-tab navigation using Shell's native navigation stack.</summary>
 public sealed class AppTabsPage : Shell
 {
     private readonly StoreDatabase _database;
@@ -11,7 +11,6 @@ public sealed class AppTabsPage : Shell
     private readonly CustomersPage _customers;
     private readonly InvoicesPage _invoices;
     private readonly SettingsPage _settings;
-    private readonly NavigationPage _settingsNavigation;
 
     private readonly TabBar _tabBar = new();
     private readonly Dictionary<string, Tab> _tabs = new();
@@ -38,20 +37,16 @@ public sealed class AppTabsPage : Shell
         AddTab("sales", "لیست فروش", "▧", _salesHistory);
         AddTab("customers", "مشتریان", "♙", _customers);
         AddTab("invoices", "فاکتورها", "▤", _invoices);
-        _settingsNavigation = AddTab("settings", "تنظیمات", "⚙", _settings);
+        AddTab("settings", "تنظیمات", "⚙", _settings);
 
         Items.Add(_tabBar);
         SelectTab("home", refresh: false);
     }
 
-    private NavigationPage AddTab(string key, string title, string glyph, Page page)
+    private void AddTab(string key, string title, string glyph, Page page)
     {
-        NavigationPage.SetHasNavigationBar(page, false);
-        var navigation = new NavigationPage(page)
-        {
-            BarBackgroundColor = Colors.White,
-            BarTextColor = Color.FromArgb("#292522")
-        };
+        // Shell owns tab navigation. NavigationPage must never be nested in Shell.
+        Shell.SetNavBarIsVisible(page, false);
 
         var tab = new Tab
         {
@@ -67,14 +62,13 @@ public sealed class AppTabsPage : Shell
         var shellContent = new ShellContent
         {
             Route = key + "-page",
-            Content = navigation
+            Content = page
         };
         Shell.SetNavBarIsVisible(shellContent, false);
         tab.Items.Add(shellContent);
 
         _tabs.Add(key, tab);
         _tabBar.Items.Add(tab);
-        return navigation;
     }
 
     public void SelectTab(string key) => SelectTab(key, refresh: true);
@@ -119,6 +113,6 @@ public sealed class AppTabsPage : Shell
     public async Task OpenInventoryAsync()
     {
         SelectTab("settings");
-        await _settingsNavigation.PushAsync(new InventoryEntryPage(_database));
+        await _settings.Navigation.PushAsync(new InventoryEntryPage(_database));
     }
 }
