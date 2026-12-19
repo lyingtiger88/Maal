@@ -119,7 +119,7 @@ public sealed class SettingsPage : ContentPage
             Spacing = 10,
             Children =
             {
-                new Label { Text = "⚙", FontSize = 25, TextColor = Color.FromArgb("#2457C5"), VerticalTextAlignment = TextAlignment.Center },
+                new Image { Source = "icon-settings.png", WidthRequest = 28, HeightRequest = 28, Aspect = Aspect.AspectFit, VerticalOptions = LayoutOptions.Center },
                 new VerticalStackLayout
                 {
                     Spacing = 0,
